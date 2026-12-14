@@ -98,20 +98,20 @@ Luồng dữ liệu:
 ## 5. Sự thật về Gemini API
 
 - SDK: `google-genai` (`from google import genai`). Khóa từ Google AI Studio, tính riêng với gói Google AI Pro.
-- Tên model đặt trong `.env`: `GEMINI_MODEL_FAST`, `GEMINI_MODEL_SMART`. Lấy danh sách thật bằng `client.models.list()`.
+- Tên model đặt trong `.env`: `GEMINI_MODEL_FAST=gemini-3.5-flash-lite`, `GEMINI_MODEL_SMART=gemini-3.8-flash` (đã kiểm chứng thực tế `generate_content` OK trên `google-genai==3.9.0`; `gemini-flash-latest` & `gemini-2.5-flash` trả 404 với key mới).
 - Dùng: function calling, structured output (response_schema), ảnh, audio (voice Telegram là ogg/opus),
   Grounding with Google Search (gọi riêng, không trộn với function calling nếu model không hỗ trợ).
 ## 6. Trạng thái hiện tại
 
-- Phase hiện tại: **Phase 5 (Planner — hàm thuần) hoàn thành** — sẵn sàng bắt đầu **Phase 6 (Agent Gemini)** (xem PROGRESS.md).
-- Việc dở dang: (trống — đã có `app/planner/`: `constants.py`, `models.py`, `readiness.py`, `running.py`, `strength.py`, `schedule.py`, `checklist.py`, `default_plan.py` + lệnh `/today`; 125/125 unit test xanh, coverage `app/planner/` 94.65%, `ruff` & `mypy --strict` sạch; đã nghiệm thu `/today` trên Telegram OK).
+- Phase hiện tại: **Phase 6 (Agent Gemini) hoàn thành** — sẵn sàng bắt đầu **Phase 7 (Checklist và tin tự động)** (xem PROGRESS.md).
+- Việc dở dang: (trống — đã có `agent_repo.py`, `system_vi.md` v1.0, `context_card.py`, `client.py`, `tools.py`, `validators.py`, `orchestrator.py`, chat & xác nhận ADR-004 trên Telegram; model đã kiểm chứng `gemini-3.5-flash-lite` / `gemini-3.8-flash`; 138/138 unit test xanh, `ruff` & `mypy --strict` sạch; người dùng nghiệm thu OK).
 - Vấn đề đang chặn: (trống — host Windows chưa cài `uv`, chạy kiểm tra qua Docker stage `dev`).
 
 ## 7. Cần kiểm chứng
 
 - [x] Phương thức `garminconnect` hiện tại (đã kiểm chứng bản `0.3.22` trong container dev, ghi ở mục 4).
 - [ ] FR165 có Training Readiness không.
-- [ ] Tên model Gemini hiện hành và giới hạn free tier.
+- [x] Tên model Gemini hiện hành (`gemini-3.5-flash-lite`, `gemini-3.8-flash` đã kiểm chứng `generate_content` OK).
 - [x] Schema tham số chính xác của từng tool openGym (đã lấy bằng `list_tools`, lưu `docs/opengym-tools.json` — 19/19 tool).
 
 ## 8. Lệnh hay dùng

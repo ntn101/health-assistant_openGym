@@ -26,8 +26,8 @@ class Settings(BaseSettings):
 
     # Gemini
     gemini_api_key: SecretStr = SecretStr("")
-    gemini_model_fast: str = "gemini-flash-latest"
-    gemini_model_smart: str = "gemini-pro-latest"
+    gemini_model_fast: str = "gemini-3.5-flash-lite"
+    gemini_model_smart: str = "gemini-3.8-flash"
     llm_daily_request_cap: int = Field(default=300, ge=1)
 
     # openGym MCP

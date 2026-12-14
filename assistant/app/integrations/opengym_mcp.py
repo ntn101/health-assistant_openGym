@@ -261,6 +261,18 @@ class OpenGymClient:
             raise
         return _parse_tool_result(name, result)
 
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any] | None = None,
+        *,
+        is_write: bool = False,
+    ) -> dict[str, Any]:
+        """Dispatch a tool call to _call_write (no blind retry) or _call_read (with retry)."""
+        if is_write:
+            return await self._call_write(name, arguments or {})
+        return await self._call_read(name, arguments)
+
     async def _call_write(
         self,
         name: str,

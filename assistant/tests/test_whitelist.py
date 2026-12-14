@@ -72,7 +72,9 @@ def test_whitelist_routes_allowed_and_blocks_unauthorized(
     app = build_application(settings)
     handlers = app.handlers[0]
     ping_cmd = next(h for h in handlers if isinstance(h, CommandHandler))
-    unauth_msg = next(h for h in handlers if isinstance(h, MessageHandler))
+    unauth_msg = next(
+        h for h in handlers if isinstance(h, MessageHandler) and h.callback is unauthorized_handler
+    )
 
     fake_bot = MagicMock()
     fake_bot.username = "health_assistant_bot"
@@ -134,4 +136,4 @@ def test_register_handlers_attaches_phase_handlers(monkeypatch: pytest.MonkeyPat
     app = build_application(settings)
     app.handlers.clear()
     register_handlers(app, settings)
-    assert len(app.handlers[0]) == 6
+    assert len(app.handlers[0]) == 8

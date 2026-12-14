@@ -6,6 +6,8 @@ import structlog
 from telegram import BotCommand
 from telegram.ext import Application
 
+from app.agent.client import GeminiClient
+from app.agent.orchestrator import AgentOrchestrator
 from app.bot.handlers import BotApplication, register_handlers
 from app.config import Settings
 from app.integrations.garmin import GarminClient
@@ -53,9 +55,25 @@ def build_application(settings: Settings) -> BotApplication:
         .build()
     )
     application.bot_data["settings"] = settings
-    application.bot_data["opengym_client"] = OpenGymClient(
+    opengym_client = OpenGymClient(
         url=settings.opengym_mcp_url,
         token=settings.opengym_token.get_secret_value(),
+    )
+    application.bot_data["opengym_client"] = opengym_client
+    gemini_client = GeminiClient(
+        api_key=settings.gemini_api_key.get_secret_value(),
+        default_model_fast=settings.gemini_model_fast,
+        default_model_smart=settings.gemini_model_smart,
+        db_path=settings.database_path,
+        daily_request_cap=settings.llm_daily_request_cap,
+    )
+    application.bot_data["gemini_client"] = gemini_client
+    application.bot_data["agent_orchestrator"] = AgentOrchestrator(
+        gemini_client=gemini_client,
+        opengym_client=opengym_client,
+        db_path=settings.database_path,
+        model_fast=settings.gemini_model_fast,
+        model_smart=settings.gemini_model_smart,
     )
     garmin_client = GarminClient(token_dir=settings.garmin_token_dir)
     application.bot_data["garmin_client"] = garmin_client

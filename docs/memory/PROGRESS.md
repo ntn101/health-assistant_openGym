@@ -27,8 +27,8 @@
 - [x] readiness, running, strength, schedule, checklist + pytest ≥ 90% coverage cho `planner/`
 
 ## Phase 6 — Agent Gemini
-- [ ] Client, system prompt, tool registry (openGym + nội bộ), structured output, validator, 1 vòng sửa
-- [ ] Xác nhận trước khi ghi (ADR-004)
+- [x] Client, system prompt, tool registry (openGym + nội bộ), structured output, validator, 1 vòng sửa
+- [x] Xác nhận trước khi ghi (ADR-004)
 
 ## Phase 7 — Checklist và lịch tự động
 - [ ] Bản tin 06:00, check-in 21:00, tổng kết CN 20:00; nút bấm checklist
@@ -44,6 +44,7 @@
 
 ## Nhật ký phiên
 <!-- YYYY-MM-DD | phase | đã làm | còn dở | bước tiếp -->
+2026-12-14 | Phase 6 | Xây `agent_repo.py` (`llm_usage`, `pending_actions`, `memories`), `prompts/system_vi.md` (v1.0), `context_card.py`, `client.py` (`google-genai` async + retry + cap), `tools.py` (allowlist openGym + nội bộ), `validators.py` (`DailyPlanDraft` + kiểm duyệt an toàn), `orchestrator.py` (vòng 6 tool, ADR-004 Lưu/Sửa/Bỏ, 1 vòng sửa JSON + fallback), kiểm chứng model thật (`gemini-3.5-flash-lite`, `gemini-3.8-flash`), gắn chat handler + callback vào Telegram; 138/138 unit test xanh, `ruff` & `mypy --strict` sạch; người dùng nghiệm thu Phase 6 OK | (trống) | Bắt đầu Phase 7 — Checklist và tin tự động
 2026-12-14 | Phase 5 | Xây toàn bộ `app/planner/` thuần (`constants.py`, `models.py`, `readiness.py`, `running.py`, `strength.py`, `schedule.py`, `checklist.py`, `default_plan.py`) + lệnh `/today` tạm thời; 125/125 unit test xanh, coverage `app/planner/` 94.65%, `ruff` & `mypy --strict` sạch; người dùng nghiệm thu `/today` trên Telegram OK | (trống) | Bắt đầu Phase 6 — Agent Gemini
 2026-12-14 | Phase 4 | Xây `profile_models.py` (`UserProfile`, từ vựng equipment openGym, parser tiếng Việt), `profile_repo.py`, `jobs/scheduler.py` (lập lịch động ADR-011), `bot/onboarding.py` (`ConversationHandler` `/start`, `/profile`, `/goal`, `/schedule`, `/cancel`), cập nhật `garmin_sync.py`, `handlers.py`, `main.py`; 92/92 unit test xanh, `ruff` & `mypy --strict` sạch; người dùng đã nghiệm thu thực tế trên Telegram OK | (trống) | Bắt đầu Phase 5 — Planner (hàm thuần)
 2026-12-14 | Phase 3 | Kiểm chứng `garminconnect==0.3.22`; xây `garmin_models.py` (`DailyMetrics`, `RunActivity`, `GarminScreenshotExtractor`, parser thuần), `GarminClient` (token-only, `asyncio.to_thread`), `garmin_login.py` (2FA), Migration v2 (`run_activities`) + `metrics_repo.py`, job ADR-011 (`garmin_sync.py`), `/sync` (cooldown 10p), cập nhật `diagnostics.py`; 45/45 unit test xanh, `ruff` & `mypy --strict` sạch; người dùng đã đăng nhập Garmin 2FA và kiểm chứng `/sync` thật trên Telegram OK | (trống) | Bắt đầu Phase 4 — Hồ sơ người dùng (onboarding)

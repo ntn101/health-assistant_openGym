@@ -8,10 +8,19 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import structlog
-from telegram import Update
-from telegram.constants import ParseMode
-from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Message, Update
+from telegram.constants import ChatAction, ParseMode
+from telegram.error import BadRequest
+from telegram.ext import (
+    Application,
+    CallbackQueryHandler,
+    CommandHandler,
+    ContextTypes,
+    MessageHandler,
+    filters,
+)
 
+from app.agent.orchestrator import AgentOrchestrator
 from app.bot.onboarding import build_onboarding_handler
 from app.config import Settings
 from app.integrations.garmin import GarminAuthError, GarminConnectionError, GarminRateLimitError
@@ -391,6 +400,111 @@ async def today_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     await message.reply_text(format_daily_plan(plan), parse_mode=ParseMode.HTML)
 
 
+def _pending_action_keyboard(action_id: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("✅ Lưu", callback_data=f"pa:ok:{action_id}"),
+                InlineKeyboardButton("✏️ Sửa", callback_data=f"pa:edit:{action_id}"),
+                InlineKeyboardButton("❌ Bỏ", callback_data=f"pa:no:{action_id}"),
+            ]
+        ]
+    )
+
+
+async def _send_html_safe(
+    message: Message,
+    text: str,
+    reply_markup: InlineKeyboardMarkup | None = None,
+) -> None:
+    """Send Telegram HTML message, falling back to plain text if Gemini produced invalid tags."""
+    try:
+        await message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=reply_markup)
+    except BadRequest:
+        await message.reply_text(text, reply_markup=reply_markup)
+
+
+async def chat_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Route all non-command text messages from allowed users to AgentOrchestrator."""
+    message = update.effective_message
+    user = update.effective_user
+    if message is None or user is None or not message.text:
+        return
+
+    orchestrator: AgentOrchestrator | None = context.application.bot_data.get("agent_orchestrator")
+    if orchestrator is None:
+        await message.reply_text("Trợ lý AI chưa sẵn sàng lúc này. Bạn thử lại sau nhé.")
+        return
+
+    settings: Settings = context.application.bot_data["settings"]
+    profile = await get_profile(settings.database_path, user_id=user.id)
+    tz = profile.zone_info() if profile is not None else settings.timezone
+    today_local = datetime.now(tz).date()
+
+    chat = update.effective_chat
+    if chat is not None:
+        try:
+            await context.bot.send_chat_action(chat_id=chat.id, action=ChatAction.TYPING)
+        except Exception:
+            pass
+
+    reply = await orchestrator.handle_message(
+        user_id=user.id,
+        user_text=message.text,
+        today=today_local,
+    )
+    markup = (
+        _pending_action_keyboard(reply.pending_action.id)
+        if reply.pending_action is not None
+        else None
+    )
+    await _send_html_safe(message, reply.text, reply_markup=markup)
+
+
+async def pending_action_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handle ✅ Lưu / ✏️ Sửa / ❌ Bỏ buttons for ADR-004 write confirmation."""
+    query = update.callback_query
+    user = update.effective_user
+    if query is None or user is None or query.data is None:
+        return
+
+    settings: Settings = context.application.bot_data["settings"]
+    if not is_user_allowed(user.id, settings.telegram_allowed_user_ids):
+        logger.warning("unauthorized_pending_action_callback", user_id=user.id)
+        return
+
+    await query.answer()
+    parts = query.data.split(":", 2)
+    if len(parts) != 3:
+        return
+    _, decision, action_id = parts
+
+    orchestrator: AgentOrchestrator | None = context.application.bot_data.get("agent_orchestrator")
+    if orchestrator is None:
+        return
+
+    if decision == "ok":
+        result = await orchestrator.execute_pending_action(user_id=user.id, action_id=action_id)
+        response_text = result.message
+    elif decision == "edit":
+        await orchestrator.cancel_pending_action(user_id=user.id, action_id=action_id)
+        response_text = (
+            "Đã hủy bản xem trước cũ. Bạn nhắn lại chi tiết muốn sửa "
+            "(ví dụ đổi bài, đổi số hiệp/phút) để mình tạo bản mới nhé!"
+        )
+    else:
+        response_text = await orchestrator.cancel_pending_action(
+            user_id=user.id, action_id=action_id
+        )
+
+    if isinstance(query.message, Message):
+        try:
+            await query.message.edit_reply_markup(reply_markup=None)
+        except BadRequest:
+            pass
+        await _send_html_safe(query.message, response_text)
+
+
 async def unauthorized_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Ignore messages from non-whitelisted users and log a WARNING."""
     del context
@@ -413,4 +527,10 @@ def register_handlers(application: BotApplication, settings: Settings) -> None:
     application.add_handler(CommandHandler("og_search", og_search_handler, filters=allowed_filter))
     application.add_handler(CommandHandler("sync", sync_handler, filters=allowed_filter))
     application.add_handler(CommandHandler("today", today_handler, filters=allowed_filter))
+    application.add_handler(
+        CallbackQueryHandler(pending_action_callback, pattern=r"^pa:(ok|edit|no):.+$")
+    )
+    application.add_handler(
+        MessageHandler(allowed_filter & filters.TEXT & ~filters.COMMAND, chat_text_handler)
+    )
     application.add_handler(MessageHandler(unauthorized_filter, unauthorized_handler))
