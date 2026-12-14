@@ -122,7 +122,27 @@ CREATE INDEX IF NOT EXISTS idx_llm_usage_user_date
     ON llm_usage (user_id, date);
 """
 
-MIGRATIONS: tuple[tuple[int, str], ...] = ((1, MIGRATION_V1_SQL),)
+MIGRATION_V2_SQL = """
+CREATE TABLE IF NOT EXISTS run_activities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    garmin_activity_id TEXT NOT NULL,
+    activity_date TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    data_json TEXT NOT NULL,
+    raw_json TEXT,
+    synced_at TEXT NOT NULL,
+    UNIQUE (user_id, garmin_activity_id),
+    FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_run_activities_user_date
+    ON run_activities (user_id, activity_date);
+"""
+
+MIGRATIONS: tuple[tuple[int, str], ...] = (
+    (1, MIGRATION_V1_SQL),
+    (2, MIGRATION_V2_SQL),
+)
 LATEST_SCHEMA_VERSION: int = MIGRATIONS[-1][0]
 
 

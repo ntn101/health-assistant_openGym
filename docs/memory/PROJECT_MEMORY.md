@@ -84,11 +84,16 @@ Luồng dữ liệu:
 - **Media bài tập** (ảnh/GIF) có giấy phép riêng của Gym visual: KHÔNG gửi vào Gemini, KHÔNG gửi qua Telegram.
 - openGym không có đường đọc dữ liệu sức khỏe Garmin hằng ngày (Health API của Garmin chỉ cấp cho doanh nghiệp).
 
-## 4. Sự thật về Garmin Forerunner 165 (cần xác nhận trên thiết bị thật)
+## 4. Sự thật về Garmin Forerunner 165 & `garminconnect==0.3.22`
 
-- Có: sleep score, HRV status (cần đeo ngủ ~3 tuần để có baseline), Body Battery, stress, nhịp tim nghỉ,
+- Thiết bị FR165 có: sleep score, HRV status (cần đeo ngủ ~3 tuần để có baseline), Body Battery, stress, nhịp tim nghỉ,
   bước chân, VO2 max, Morning Report, race predictor.
-- Cần kiểm chứng: Training Readiness / Training Status có trên FR165 không. Thiết kế mặc định: TỰ TÍNH readiness.
+- Cần kiểm chứng trên thiết bị thật: Training Readiness / Training Status có trên FR165 không. Thiết kế mặc định: TỰ TÍNH readiness.
+- Đã kiểm chứng trên `garminconnect==0.3.22` (trong container dev):
+  - Khởi tạo: `Garmin(email=None, password=None, is_cn=False, prompt_mfa=None, return_on_mfa=False, ...)`.
+  - Đăng nhập & 2FA: `login(tokenstore=...) -> tuple[str | None, Any]` trả `("needs_mfa", client_state)` hoặc `(None, None)`; `resume_login(client_state, mfa_code)`; lưu token bằng `garmin.client.dump(str(token_dir))` (không dùng `garth.dump`). Trong runtime bot chỉ dùng token-only (`Garmin()` + `login(tokenstore=...)`).
+  - Hàm đọc dữ liệu: `get_user_summary(cdate)`, `get_stats(cdate)`, `get_sleep_data(cdate)`, `get_hrv_data(cdate)`, `get_body_battery(startdate, enddate=None)`, `get_rhr_day(cdate)`, `get_heart_rates(cdate)`, `get_stress_data(cdate)`, `get_max_metrics(cdate)`, `get_activities_by_date(startdate, enddate=None, activitytype=None, sortorder=None)`, `get_race_predictions(...)`.
+  - Ngoại lệ: `GarminConnectAuthenticationError`, `GarminConnectTooManyRequestsError`, `GarminConnectConnectionError`, `GarminConnectNotFoundError`, `GarminConnectConsentRequiredError`.
 
 ## 5. Sự thật về Gemini API
 
@@ -98,13 +103,13 @@ Luồng dữ liệu:
   Grounding with Google Search (gọi riêng, không trộn với function calling nếu model không hỗ trợ).
 ## 6. Trạng thái hiện tại
 
-- Phase hiện tại: **Phase 2 hoàn thành** — sẵn sàng bắt đầu **Phase 3 (Garmin)** (xem PROGRESS.md).
-- Việc dở dang: (trống — đã có `OpenGymClient` 15 hàm có type theo schema thật, `docs/opengym-tools.json` 19/19 tool, `docs/opengym-instructions.txt`, `app/diagnostics.py`, `/og_search`; 25/25 unit test + 1/1 integration test pass, `ruff` + `mypy --strict` sạch, `app.diagnostics` OK).
+- Phase hiện tại: **Phase 3 (Garmin) hoàn thành** — sẵn sàng bắt đầu **Phase 4 (Hồ sơ người dùng / Onboarding)** (xem PROGRESS.md).
+- Việc dở dang: (trống — đã có `GarminClient` token-only, `garmin_models.py`, `GarminScreenshotExtractor`, `garmin_login.py`, Migration v2 `run_activities`, `metrics_repo.py`, job ADR-011 `garmin_sync.py`, `/sync`, `diagnostics.py` mục Garmin; 45/45 unit test pass, `ruff` & `mypy --strict` sạch; đã xác nhận đăng nhập Garmin & `/sync` thật trên Telegram OK).
 - Vấn đề đang chặn: (trống — host Windows chưa cài `uv`, chạy kiểm tra qua Docker stage `dev`).
 
 ## 7. Cần kiểm chứng
 
-- [ ] Phương thức `garminconnect` hiện tại (tên hàm có thể đổi giữa các bản) — kiểm tra README của thư viện.
+- [x] Phương thức `garminconnect` hiện tại (đã kiểm chứng bản `0.3.22` trong container dev, ghi ở mục 4).
 - [ ] FR165 có Training Readiness không.
 - [ ] Tên model Gemini hiện hành và giới hạn free tier.
 - [x] Schema tham số chính xác của từng tool openGym (đã lấy bằng `list_tools`, lưu `docs/opengym-tools.json` — 19/19 tool).

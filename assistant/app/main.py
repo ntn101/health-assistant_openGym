@@ -8,7 +8,9 @@ from telegram.ext import Application
 
 from app.bot.handlers import BotApplication, register_handlers
 from app.config import Settings
+from app.integrations.garmin import GarminClient
 from app.integrations.opengym_mcp import OpenGymClient
+from app.jobs.garmin_sync import GarminSyncCoordinator, schedule_garmin_sync_jobs
 from app.logging_config import configure_logging
 from app.storage.migrations import run_migrations
 
@@ -23,6 +25,7 @@ async def _post_init(application: BotApplication) -> None:
         [
             BotCommand("ping", "Kiểm tra bot đang hoạt động"),
             BotCommand("og_search", "Tìm bài tập trong openGym"),
+            BotCommand("sync", "Đồng bộ dữ liệu Garmin ngay"),
         ]
     )
     logger.info(
@@ -46,7 +49,14 @@ def build_application(settings: Settings) -> BotApplication:
         url=settings.opengym_mcp_url,
         token=settings.opengym_token.get_secret_value(),
     )
+    garmin_client = GarminClient(token_dir=settings.garmin_token_dir)
+    application.bot_data["garmin_client"] = garmin_client
+    application.bot_data["garmin_sync"] = GarminSyncCoordinator(
+        garmin_client=garmin_client,
+        db_path=settings.database_path,
+    )
     register_handlers(application, settings)
+    schedule_garmin_sync_jobs(application, settings)
     return application
 
 

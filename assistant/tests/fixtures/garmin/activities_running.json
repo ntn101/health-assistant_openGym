@@ -1,0 +1,42 @@
+[
+  {
+    "activityId": 90000001,
+    "activityName": "Morning Easy Run",
+    "activityType": {
+      "typeKey": "running"
+    },
+    "startTimeLocal": "2026-12-13 06:15:00",
+    "distance": 6200.0,
+    "duration": 2232.0,
+    "averageHR": 146.0,
+    "maxHR": 162.0,
+    "aerobicTrainingEffect": 3.1,
+    "anaerobicTrainingEffect": 0.2
+  },
+  {
+    "activityId": 90000002,
+    "activityName": "Treadmill Intervals",
+    "activityType": {
+      "typeKey": "treadmill_running"
+    },
+    "startTimeLocal": "2026-12-11 18:05:00",
+    "distance": 5000.0,
+    "duration": 1500.0,
+    "averageHR": 164.0,
+    "maxHR": 181.0,
+    "aerobicTrainingEffect": 3.6,
+    "anaerobicTrainingEffect": 1.8
+  },
+  {
+    "activityId": 90000003,
+    "activityName": "Evening Walk",
+    "activityType": {
+      "typeKey": "walking"
+    },
+    "startTimeLocal": "2026-12-12 19:00:00",
+    "distance": 2100.0,
+    "duration": 1600.0,
+    "averageHR": 102.0,
+    "maxHR": 115.0
+  }
+]

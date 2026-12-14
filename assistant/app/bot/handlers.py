@@ -13,7 +13,10 @@ from telegram.constants import ParseMode
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 from app.config import Settings
+from app.integrations.garmin import GarminAuthError, GarminConnectionError, GarminRateLimitError
+from app.integrations.garmin_models import GarminSyncResult, RunActivity
 from app.integrations.opengym_mcp import OpenGymAuthError, OpenGymClient, OpenGymError
+from app.jobs.garmin_sync import GarminSyncCoordinator, SyncCooldownError
 
 type BotApplication = Application[Any, Any, Any, Any, Any, Any]
 
@@ -61,6 +64,91 @@ def format_exercise_search_results(query: str, payload: dict[str, Any]) -> str:
         ]
         meta = f" — {', '.join(meta_parts)}" if meta_parts else ""
         lines.append(f"{idx}. <b>{name}</b>{meta} <code>[{ex_id}]</code>")
+
+    return "\n".join(lines)
+
+
+def _format_sleep_duration(minutes: int | None) -> str:
+    if minutes is None:
+        return "—"
+    hours, rem = divmod(minutes, 60)
+    return f"{hours}g{rem:02d}p"
+
+
+def _format_pace(pace_s_per_km: float | None) -> str:
+    if pace_s_per_km is None or pace_s_per_km <= 0:
+        return "—"
+    total_s = int(round(pace_s_per_km))
+    mins, secs = divmod(total_s, 60)
+    return f"{mins}:{secs:02d}/km"
+
+
+def _format_run_line(run: RunActivity) -> str:
+    day_str = run.start.strftime("%d/%m")
+    pace = _format_pace(run.avg_pace_s_per_km)
+    hr_part = f" · HR {run.avg_hr} bpm" if run.avg_hr is not None else ""
+    return (
+        f"• {day_str}: {run.distance_km:.2f} km "
+        f"({run.duration_min:.0f} phút, pace {pace}{hr_part})"
+    )
+
+
+def format_sync_summary(result: GarminSyncResult) -> str:
+    """Format Garmin sync results as concise Vietnamese HTML (missing fields shown as '—')."""
+    today = result.today_metrics
+    yesterday = result.yesterday_metrics
+
+    sleep_str = _format_sleep_duration(today.sleep_minutes)
+    if today.sleep_score is not None:
+        sleep_str = f"{sleep_str} (điểm {today.sleep_score}/100)"
+
+    if today.hrv_last_night_ms is not None:
+        hrv_parts = [f"{today.hrv_last_night_ms:.0f} ms"]
+        if today.hrv_weekly_avg_ms is not None:
+            hrv_parts.append(f"TB 7n: {today.hrv_weekly_avg_ms:.0f} ms")
+        if today.hrv_status is not None:
+            hrv_parts.append(html.escape(today.hrv_status))
+        hrv_str = " · ".join(hrv_parts)
+    else:
+        hrv_str = "—"
+
+    bb_str = f"{today.body_battery_morning}/100" if today.body_battery_morning is not None else "—"
+    rhr_val = today.resting_hr if today.resting_hr is not None else yesterday.resting_hr
+    rhr_str = f"{rhr_val} bpm" if rhr_val is not None else "—"
+    steps_str = f"{yesterday.steps:,}" if yesterday.steps is not None else "—"
+    stress_str = f"{yesterday.stress_avg}/100" if yesterday.stress_avg is not None else "—"
+    vo2_val = today.vo2max if today.vo2max is not None else yesterday.vo2max
+
+    lines = [
+        f"<b>Đồng bộ Garmin xong</b> ({today.day.strftime('%d/%m/%Y')})",
+        "",
+        "<b>Đêm qua &amp; sáng nay:</b>",
+        f"• Giấc ngủ: {sleep_str}",
+        f"• HRV: {hrv_str}",
+        f"• Body Battery sáng: {bb_str}",
+        f"• Nhịp tim nghỉ (RHR): {rhr_str}",
+        "",
+        f"<b>Hôm qua ({yesterday.day.strftime('%d/%m')}):</b>",
+        f"• Bước chân: {steps_str}",
+        f"• Stress TB: {stress_str}",
+    ]
+    if vo2_val is not None:
+        lines.append(f"• VO2 max: {vo2_val:.1f}")
+
+    lines.append("")
+    if result.runs_7d:
+        lines.append(f"<b>Chạy bộ 7 ngày qua ({len(result.runs_7d)} buổi):</b>")
+        for run in result.runs_7d[:7]:
+            lines.append(_format_run_line(run))
+    else:
+        lines.append("<b>Chạy bộ 7 ngày qua:</b> chưa ghi nhận buổi chạy nào.")
+
+    if not result.has_overnight_sleep:
+        lines.append("")
+        lines.append(
+            "<i>Lưu ý: chưa có dữ liệu giấc ngủ đêm qua "
+            "(có thể đồng hồ chưa đồng bộ lên điện thoại).</i>"
+        )
 
     return "\n".join(lines)
 
@@ -123,6 +211,62 @@ async def og_search_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     )
 
 
+async def sync_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Sync Garmin Connect data on demand with a 10-minute cooldown."""
+    message = update.effective_message
+    user = update.effective_user
+    if message is None or user is None:
+        return
+
+    settings: Settings = context.application.bot_data["settings"]
+    coordinator: GarminSyncCoordinator = context.application.bot_data["garmin_sync"]
+
+    try:
+        result = await coordinator.sync_user(
+            user_id=user.id,
+            tz=settings.timezone,
+            telegram_username=user.username,
+            enforce_cooldown=True,
+        )
+    except SyncCooldownError as exc:
+        wait_min = max(1, (exc.remaining_seconds + 59) // 60)
+        await message.reply_text(
+            f"Bạn vừa đồng bộ Garmin gần đây. Vui lòng đợi khoảng {wait_min} phút rồi thử lại nhé.",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+    except GarminAuthError:
+        logger.warning("garmin_sync_auth_failed", user_id=user.id)
+        await message.reply_text(
+            "Chưa đăng nhập Garmin hoặc token đã hết hạn.\n"
+            "Bạn chạy lệnh sau trên máy chủ để đăng nhập lại:\n"
+            "<code>docker compose run --rm -it assistant "
+            "python -m app.integrations.garmin_login</code>",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+    except GarminRateLimitError:
+        logger.warning("garmin_sync_rate_limited", user_id=user.id)
+        await message.reply_text(
+            "Garmin đang giới hạn tốc độ truy cập (429). "
+            "Mình tạm dừng để tránh bị chặn, bạn thử lại sau nhé.",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+    except GarminConnectionError as exc:
+        logger.warning("garmin_sync_connection_failed", user_id=user.id, error=str(exc))
+        await message.reply_text(
+            "Không kết nối được Garmin Connect lúc này. Bạn thử lại sau vài phút nhé.",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+
+    await message.reply_text(
+        format_sync_summary(result),
+        parse_mode=ParseMode.HTML,
+    )
+
+
 async def unauthorized_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Ignore messages from non-whitelisted users and log a WARNING."""
     del context
@@ -142,4 +286,5 @@ def register_handlers(application: BotApplication, settings: Settings) -> None:
 
     application.add_handler(CommandHandler("ping", ping_handler, filters=allowed_filter))
     application.add_handler(CommandHandler("og_search", og_search_handler, filters=allowed_filter))
+    application.add_handler(CommandHandler("sync", sync_handler, filters=allowed_filter))
     application.add_handler(MessageHandler(unauthorized_filter, unauthorized_handler))

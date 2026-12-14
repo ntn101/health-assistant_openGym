@@ -18,6 +18,7 @@ EXPECTED_DOMAIN_TABLES = frozenset(
         "memories",
         "pending_actions",
         "llm_usage",
+        "run_activities",
     }
 )
 
@@ -72,7 +73,7 @@ async def test_migrations_are_idempotent(tmp_path: Path) -> None:
         async with conn.execute("SELECT COUNT(*) FROM schema_version;") as cursor:
             version_rows = await cursor.fetchone()
         assert version_rows is not None
-        assert int(version_rows[0]) == 1
+        assert int(version_rows[0]) == LATEST_SCHEMA_VERSION
 
         async with conn.execute("SELECT user_id FROM users WHERE user_id = 1001;") as cursor:
             user_row = await cursor.fetchone()

@@ -1,0 +1,14 @@
+{
+  "hrvSummary": {
+    "calendarDate": "2026-12-14",
+    "weeklyAvg": 61,
+    "lastNightAvg": 64,
+    "lastNight5MinHigh": 82,
+    "status": "BALANCED",
+    "baseline": {
+      "lowUpper": 52,
+      "balancedLow": 55,
+      "balancedUpper": 72
+    }
+  }
+}

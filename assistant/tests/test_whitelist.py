@@ -129,9 +129,9 @@ async def test_unauthorized_handler_logs_warning_and_does_not_reply() -> None:
 
 
 def test_register_handlers_attaches_phase_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
-    """register_handlers adds /ping, /og_search, and the unauthorized guard."""
+    """register_handlers adds /ping, /og_search, /sync, and the unauthorized guard."""
     settings = _make_settings(monkeypatch)
     app = build_application(settings)
     app.handlers.clear()
     register_handlers(app, settings)
-    assert len(app.handlers[0]) == 3
+    assert len(app.handlers[0]) == 4

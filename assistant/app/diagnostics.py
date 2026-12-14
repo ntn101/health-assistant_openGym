@@ -8,6 +8,7 @@ import sys
 from telegram import Bot
 
 from app.config import Settings
+from app.integrations.garmin import GarminAuthError, GarminClient, GarminError
 from app.integrations.opengym_mcp import OpenGymClient
 
 
@@ -66,7 +67,26 @@ async def run_diagnostics(settings: Settings) -> bool:
     print("  status: TODO (Phase 6)")
 
     print("\n=== Garmin ===")
-    print("  status: TODO (Phase 3)")
+    garmin = GarminClient(token_dir=settings.garmin_token_dir)
+    if not garmin.has_cached_tokens():
+        all_ok = False
+        print(
+            "  status: NOT LOGGED IN | run: "
+            "docker compose run --rm -it assistant python -m app.integrations.garmin_login"
+        )
+    else:
+        try:
+            status = await garmin.check_connection()
+            print(f"  status: {status} | token_dir={settings.garmin_token_dir}")
+        except GarminAuthError:
+            all_ok = False
+            print(
+                "  status: AUTH EXPIRED | run: "
+                "docker compose run --rm -it assistant python -m app.integrations.garmin_login"
+            )
+        except GarminError as exc:
+            all_ok = False
+            print(f"  status: ERROR | {type(exc).__name__}: {exc}")
 
     return all_ok
 
