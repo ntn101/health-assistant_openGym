@@ -128,6 +128,29 @@ def _format_exercise_preview_line(idx: int, ex: dict[str, Any]) -> str:
     return f"  {idx}. <b>{html.escape(str(ex_label))}</b>{detail}"
 
 
+def _extract_write_problems(result: dict[str, Any] | None) -> list[str]:
+    """Return human-readable problem lines when openGym rejects a write without raising."""
+    if not isinstance(result, dict):
+        return []
+    problems = result.get("problems")
+    if isinstance(problems, list) and problems:
+        lines: list[str] = []
+        for item in problems[:6]:
+            if isinstance(item, dict):
+                ex = item.get("exercise") or item.get("input") or item.get("name") or "?"
+                reason = (
+                    item.get("reason") or item.get("error") or item.get("message") or "chưa khớp"
+                )
+                lines.append(f"{ex}: {reason}")
+            else:
+                lines.append(str(item))
+        return lines
+    if result.get("saved") is False or result.get("ok") is False:
+        err = result.get("error") or result.get("message") or "openGym từ chối lưu."
+        return [str(err)]
+    return []
+
+
 def _format_write_preview(
     tool_name: str,
     args: dict[str, Any],
@@ -447,6 +470,7 @@ class AgentOrchestrator:
                 contents.append(types.Content(role="model", parts=call_parts))
 
             # Check if any requested tool is a write tool (ADR-004: NEVER auto-execute)
+            retry_parts: list[types.Part] = []
             for call in turn.tool_calls:
                 spec = self._registry.get(call.name)
                 if spec is not None and spec.is_write:
@@ -465,13 +489,35 @@ class AgentOrchestrator:
                                 tool=call.name,
                                 error=str(exc),
                             )
-                            return AgentReply(
-                                text=(
-                                    f"openGym báo lỗi khi kiểm tra ({html.escape(call.name)}): "
-                                    f"{html.escape(str(exc))}\n"
-                                    "Bạn kiểm tra lại yêu cầu giúp mình nhé."
+                            retry_parts.append(
+                                types.Part.from_function_response(
+                                    name=call.name,
+                                    response={"error": str(exc), "saved": False},
                                 )
                             )
+                            continue
+
+                        problems = _extract_write_problems(dry_result)
+                        if problems:
+                            logger.info(
+                                "agent_write_dry_run_has_problems",
+                                tool=call.name,
+                                problems=problems,
+                            )
+                            retry_parts.append(
+                                types.Part.from_function_response(
+                                    name=call.name,
+                                    response={
+                                        **(dry_result or {}),
+                                        "saved": False,
+                                        "instruction": (
+                                            "dry_run failed with problems. Pick exact exercise IDs "
+                                            "from candidates or search_exercises and call again."
+                                        ),
+                                    },
+                                )
+                            )
+                            continue
 
                     preview = _format_write_preview(call.name, clean_args, dry_result)
                     pending = await create_pending_action(
@@ -484,6 +530,10 @@ class AgentOrchestrator:
                     history.append(("user", user_text))
                     history.append(("model", f"[Đã tạo bản xem trước {call.name}]"))
                     return AgentReply(text=preview, pending_action=pending)
+
+            if retry_parts:
+                contents.append(types.Content(role="user", parts=retry_parts))
+                continue
 
             # Execute read tools and send responses back to Gemini
             response_parts: list[types.Part] = []
@@ -629,6 +679,21 @@ class AgentOrchestrator:
             return PendingExecutionResult(
                 ok=False,
                 message=f"Không lưu được vào openGym: {html.escape(str(exc))}",
+                ignored_fields=[],
+            )
+
+        problems = _extract_write_problems(result)
+        if problems:
+            await update_pending_action_status(
+                self._db_path, action_id=action_id, user_id=user_id, status="failed"
+            )
+            detail = "\n".join(f"• {html.escape(p)}" for p in problems)
+            return PendingExecutionResult(
+                ok=False,
+                message=(
+                    "❌ openGym chưa lưu được vì có bài tập chưa khớp tên/tham số:\n"
+                    f"{detail}\n\nBạn nhắn lại để mình chọn đúng mã bài tập và tạo lại nhé."
+                ),
                 ignored_fields=[],
             )
 

@@ -323,3 +323,92 @@ async def test_personalize_daily_plan_repair_loop_and_fallback(tmp_path: Path) -
     draft2 = await orch2.personalize_daily_plan(user_id=101, profile=profile, base_plan=base)
     assert draft2 is None
     assert len(gemini_fail.calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_dry_run_problems_feed_back_to_gemini_and_never_falsely_confirm(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "assistant.db"
+    await run_migrations(db_path)
+
+    class _SeqOpenGym:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, dict[str, Any]]] = []
+            self._seq: deque[dict[str, Any]] = deque(
+                [
+                    # 1st dry_run returns problems (ambiguous "squat")
+                    {
+                        "saved": False,
+                        "problems": [
+                            {
+                                "exercise": "squat",
+                                "reason": "matches several",
+                                "candidates": [{"id": "1197", "name": "Barbell Squat"}],
+                            }
+                        ],
+                    },
+                    # 2nd dry_run succeeds with exact id "1197"
+                    {
+                        "ok": True,
+                        "exercises": [{"name": "Barbell Squat", "sets": 3, "reps": 10}],
+                    },
+                    # Real write returns problems -> must NOT falsely confirm!
+                    {
+                        "saved": False,
+                        "problems": [{"exercise": "1197", "reason": "conflict"}],
+                    },
+                ]
+            )
+
+        async def call_tool(
+            self,
+            name: str,
+            arguments: dict[str, Any],
+            *,
+            is_write: bool = False,
+        ) -> dict[str, Any]:
+            del is_write
+            self.calls.append((name, dict(arguments)))
+            return self._seq.popleft()
+
+    gemini = _FakeGeminiClient(
+        [
+            GeminiTurnResponse(
+                tool_calls=[
+                    ToolCallRequest(
+                        name="create_routine",
+                        args={"name": "Legs", "exercises": [{"exercise": "squat", "sets": 3}]},
+                    )
+                ]
+            ),
+            GeminiTurnResponse(
+                tool_calls=[
+                    ToolCallRequest(
+                        name="create_routine",
+                        args={"name": "Legs", "exercises": [{"exercise": "1197", "sets": 3}]},
+                    )
+                ]
+            ),
+        ]
+    )
+    og = _SeqOpenGym()
+    orch = AgentOrchestrator(
+        gemini_client=gemini,
+        opengym_client=og,  # type: ignore[arg-type]
+        db_path=db_path,
+        model_fast="gemini-flash-test",
+        model_smart="gemini-pro-test",
+    )
+
+    reply = await orch.handle_message(
+        user_id=101, user_text="Tạo routine chân", today=date(2026, 12, 15)
+    )
+    assert reply.pending_action is not None
+    assert "Barbell Squat" in reply.text
+    assert len(og.calls) == 2  # auto-retried after dry_run problems!
+
+    exec_res = await orch.execute_pending_action(user_id=101, action_id=reply.pending_action.id)
+    assert exec_res.ok is False
+    assert "chưa lưu được" in exec_res.message.lower()
+    assert "Đã lưu thành công" not in exec_res.message
