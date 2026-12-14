@@ -66,7 +66,23 @@ cd opengym && git pull
 cd .. && docker compose pull && docker compose up -d
 ```
 
-## 6. Xoay vòng bí mật (Token Rotation)
+## 6. Public openGym qua Cloudflare Tunnel (HTTPS mọi lúc)
+1. Trên **Cloudflare Zero Trust → Networks → Tunnels → Create a tunnel** (Cloudflared):
+   - Copy **Tunnel Token**.
+   - Ở tab **Public Hostname**, tạo hostname `gym.<domain-cua-ban>` trỏ **Service Type: HTTP**, **URL: `web:80`** (tên service openGym web trong mạng Docker).
+2. Cập nhật `.env` ở thư mục gốc:
+   - `COMPOSE_PROFILES=mcp,tunnel`
+   - `CLOUDFLARE_TUNNEL_TOKEN=<token-vua-copy>`
+   - `OPENGYM_WEB_URL=https://gym.<domain-cua-ban>`
+3. Cập nhật `opengym/.env`:
+   - `ORIGIN=https://gym.<domain-cua-ban>`
+4. Khởi chạy lại:
+   ```bash
+   docker compose up -d
+   ```
+5. Trên app điện thoại openGym → **Connect to my server** → nhập `https://gym.<domain-cua-ban>` và mã ghép đôi từ trình duyệt.
+
+## 7. Xoay vòng bí mật (Token Rotation)
 - **openGym (`ogt_...`)**: tạo token mới trên openGym web (hạn tối đa 365 ngày), cập nhật `OPENGYM_TOKEN` trong `.env`, chạy `docker compose up -d --force-recreate assistant`, sau đó thu hồi token cũ.
 - **Garmin Connect**: chạy lại `docker compose run --rm -it assistant python -m app.integrations.garmin_login`.
 - **Telegram / Gemini**: thay khóa mới trong `.env` và chạy `docker compose up -d --force-recreate assistant`.
