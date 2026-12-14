@@ -4,10 +4,8 @@ assistant-data/
 backups/
 docs/memory/USER_PROFILE.local.md
 
-# openGym: mã nguồn để agent đọc được (nên thêm dưới dạng git submodule), nhưng không commit dữ liệu/bí mật của nó
-opengym/.env
-opengym/data/
-opengym/coach-auth/
+# openGym: clone upstream riêng vào opengym/, không commit mã nguồn/dữ liệu/media bản quyền vào repo này
+opengym/
 
 __pycache__/
 .venv/
