@@ -26,6 +26,7 @@ from app.storage.metrics_repo import (
     upsert_daily_metrics,
     upsert_run_activities,
 )
+from app.storage.profile_repo import get_profile
 
 logger = structlog.get_logger(__name__)
 
@@ -147,10 +148,13 @@ async def scheduled_garmin_sync_job(context: ContextTypes.DEFAULT_TYPE) -> None:
         logger.info("garmin_sync_job_skipped_paused", user_id=data.user_id)
         return
 
+    profile = await get_profile(settings.database_path, user_id=data.user_id)
+    user_tz = profile.zone_info() if profile is not None else settings.timezone
+
     try:
         result = await coordinator.sync_user(
             user_id=data.user_id,
-            tz=settings.timezone,
+            tz=user_tz,
             enforce_cooldown=False,
         )
     except GarminAuthError:
@@ -186,6 +190,48 @@ async def scheduled_garmin_sync_job(context: ContextTypes.DEFAULT_TYPE) -> None:
             )
 
 
+def schedule_garmin_sync_for_user(
+    application: Any,
+    user_id: int,
+    *,
+    wake_time: time = DEFAULT_WAKE_TIME,
+    tz: ZoneInfo,
+) -> None:
+    """Register (or replace) the daily Garmin sync job for a single user (ADR-011)."""
+    job_queue = getattr(application, "job_queue", None)
+    if job_queue is None:
+        logger.warning("job_queue_unavailable_skipping_garmin_schedule", user_id=user_id)
+        return
+
+    run_time = time(
+        hour=wake_time.hour,
+        minute=wake_time.minute,
+        second=wake_time.second,
+        tzinfo=tz,
+    )
+    job_name = f"garmin_sync_daily_{user_id}"
+    for existing in job_queue.get_jobs_by_name(job_name):
+        existing.schedule_removal()
+    # Also cancel any pending retry jobs from a previous wake_time
+    for attempt in range(2, GARMIN_MAX_ATTEMPTS + 1):
+        retry_name = f"garmin_sync_retry_{user_id}_{attempt}"
+        for existing in job_queue.get_jobs_by_name(retry_name):
+            existing.schedule_removal()
+
+    job_queue.run_daily(
+        scheduled_garmin_sync_job,
+        time=run_time,
+        data=SyncJobData(user_id=user_id, attempt=1),
+        name=job_name,
+    )
+    logger.info(
+        "garmin_sync_daily_scheduled",
+        user_id=user_id,
+        wake_time=wake_time.strftime("%H:%M"),
+        timezone=tz.key,
+    )
+
+
 def schedule_garmin_sync_jobs(
     application: Any,
     settings: Settings,
@@ -193,24 +239,10 @@ def schedule_garmin_sync_jobs(
     wake_time: time = DEFAULT_WAKE_TIME,
 ) -> None:
     """Register daily Garmin sync jobs at wake_time (ADR-011) for all allowed users."""
-    job_queue = getattr(application, "job_queue", None)
-    if job_queue is None:
-        logger.warning("job_queue_unavailable_skipping_garmin_schedule")
-        return
-
-    run_time = time(
-        hour=wake_time.hour,
-        minute=wake_time.minute,
-        second=wake_time.second,
-        tzinfo=settings.timezone,
-    )
     for user_id in sorted(settings.telegram_allowed_user_ids):
-        job_name = f"garmin_sync_daily_{user_id}"
-        for existing in job_queue.get_jobs_by_name(job_name):
-            existing.schedule_removal()
-        job_queue.run_daily(
-            scheduled_garmin_sync_job,
-            time=run_time,
-            data=SyncJobData(user_id=user_id, attempt=1),
-            name=job_name,
+        schedule_garmin_sync_for_user(
+            application,
+            user_id,
+            wake_time=wake_time,
+            tz=settings.timezone,
         )

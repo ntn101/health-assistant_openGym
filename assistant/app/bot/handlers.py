@@ -12,6 +12,7 @@ from telegram import Update
 from telegram.constants import ParseMode
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
+from app.bot.onboarding import build_onboarding_handler
 from app.config import Settings
 from app.integrations.garmin import GarminAuthError, GarminConnectionError, GarminRateLimitError
 from app.integrations.garmin_models import GarminSyncResult, RunActivity
@@ -284,6 +285,7 @@ def register_handlers(application: BotApplication, settings: Settings) -> None:
     allowed_filter = filters.User(user_id=settings.telegram_allowed_user_ids)
     unauthorized_filter = filters.ALL & ~allowed_filter
 
+    application.add_handler(build_onboarding_handler(settings))
     application.add_handler(CommandHandler("ping", ping_handler, filters=allowed_filter))
     application.add_handler(CommandHandler("og_search", og_search_handler, filters=allowed_filter))
     application.add_handler(CommandHandler("sync", sync_handler, filters=allowed_filter))

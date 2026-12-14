@@ -10,7 +10,8 @@ from app.bot.handlers import BotApplication, register_handlers
 from app.config import Settings
 from app.integrations.garmin import GarminClient
 from app.integrations.opengym_mcp import OpenGymClient
-from app.jobs.garmin_sync import GarminSyncCoordinator, schedule_garmin_sync_jobs
+from app.jobs.garmin_sync import GarminSyncCoordinator
+from app.jobs.scheduler import schedule_all_users_jobs
 from app.logging_config import configure_logging
 from app.storage.migrations import run_migrations
 
@@ -21,11 +22,17 @@ async def _post_init(application: BotApplication) -> None:
     """Initialize SQLite schema and register bot commands on startup."""
     settings: Settings = application.bot_data["settings"]
     schema_version = await run_migrations(settings.database_path)
+    await schedule_all_users_jobs(application, settings)
     await application.bot.set_my_commands(
         [
-            BotCommand("ping", "Kiểm tra bot đang hoạt động"),
-            BotCommand("og_search", "Tìm bài tập trong openGym"),
+            BotCommand("start", "Chào và thiết lập hồ sơ cá nhân"),
+            BotCommand("profile", "Xem hoặc sửa hồ sơ cá nhân"),
+            BotCommand("goal", "Xem hoặc sửa mục tiêu tập luyện"),
+            BotCommand("schedule", "Xem hoặc sửa lịch sinh hoạt & tập"),
             BotCommand("sync", "Đồng bộ dữ liệu Garmin ngay"),
+            BotCommand("og_search", "Tìm bài tập trong openGym"),
+            BotCommand("ping", "Kiểm tra bot đang hoạt động"),
+            BotCommand("cancel", "Hủy thao tác đang nhập"),
         ]
     )
     logger.info(
@@ -56,7 +63,6 @@ def build_application(settings: Settings) -> BotApplication:
         db_path=settings.database_path,
     )
     register_handlers(application, settings)
-    schedule_garmin_sync_jobs(application, settings)
     return application
 
 

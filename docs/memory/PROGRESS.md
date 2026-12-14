@@ -20,8 +20,8 @@
 - [x] Phương án dự phòng: đọc ảnh chụp màn hình (đã định nghĩa interface `GarminScreenshotExtractor`, gắn Gemini Vision ở Phase 8)
 
 ## Phase 4 — Hồ sơ người dùng (onboarding)
-- [ ] `/start` hỏi lần lượt: chỉ số cơ thể, mục tiêu, sở thích, thiết bị, lịch làm việc, giờ ngủ
-- [ ] `/profile`, `/goal`, `/schedule` để sửa
+- [x] `/start` hỏi lần lượt: chỉ số cơ thể, mục tiêu, sở thích, thiết bị, lịch làm việc, giờ ngủ
+- [x] `/profile`, `/goal`, `/schedule` để sửa
 
 ## Phase 5 — Planner (hàm thuần)
 - [ ] readiness, running, strength, schedule, checklist + pytest ≥ 90% coverage cho `planner/`
@@ -44,6 +44,7 @@
 
 ## Nhật ký phiên
 <!-- YYYY-MM-DD | phase | đã làm | còn dở | bước tiếp -->
+2026-12-14 | Phase 4 | Xây `profile_models.py` (`UserProfile`, từ vựng equipment openGym, parser tiếng Việt), `profile_repo.py`, `jobs/scheduler.py` (lập lịch động ADR-011), `bot/onboarding.py` (`ConversationHandler` `/start`, `/profile`, `/goal`, `/schedule`, `/cancel`), cập nhật `garmin_sync.py`, `handlers.py`, `main.py`; 92/92 unit test xanh, `ruff` & `mypy --strict` sạch; người dùng đã nghiệm thu thực tế trên Telegram OK | (trống) | Bắt đầu Phase 5 — Planner (hàm thuần)
 2026-12-14 | Phase 3 | Kiểm chứng `garminconnect==0.3.22`; xây `garmin_models.py` (`DailyMetrics`, `RunActivity`, `GarminScreenshotExtractor`, parser thuần), `GarminClient` (token-only, `asyncio.to_thread`), `garmin_login.py` (2FA), Migration v2 (`run_activities`) + `metrics_repo.py`, job ADR-011 (`garmin_sync.py`), `/sync` (cooldown 10p), cập nhật `diagnostics.py`; 45/45 unit test xanh, `ruff` & `mypy --strict` sạch; người dùng đã đăng nhập Garmin 2FA và kiểm chứng `/sync` thật trên Telegram OK | (trống) | Bắt đầu Phase 4 — Hồ sơ người dùng (onboarding)
 2026-12-14 | Phase 2 | Xây `OpenGymClient` (`mcp==2.3.0`, 15 hàm có type, hàm ghi mặc định `dry_run=True`), `scripts/dump_opengym_tools.py` dump 19/19 tool vào `docs/opengym-tools.json` & `docs/opengym-instructions.txt`, `app/diagnostics.py`, lệnh `/og_search`; 25/25 unit test + 1/1 integration test xanh, `ruff` & `mypy --strict` sạch, `app.diagnostics` OK | (trống) | Bắt đầu Phase 3 — Garmin
 2026-12-14 | Phase 1 | Tạo `assistant/` (uv, pyproject.toml, config, structlog, SQLite migrations v1 theo ADR-005, bot `/ping` + whitelist, Dockerfile multi-stage); 16/16 test xanh, `ruff` & `mypy --strict` sạch; chạy `docker compose up -d` (4 container Up/healthy, `/mcp/health` 0.2.0 OK) và kiểm chứng `/ping` + whitelist trên Telegram | (trống) | Bắt đầu Phase 2 — Kết nối openGym MCP
