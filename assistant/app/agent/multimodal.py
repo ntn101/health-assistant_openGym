@@ -194,3 +194,34 @@ class GeminiMultimodalService:
             temperature=0.3,
         )
         return SearchAnswer(text=turn.text.strip(), sources=turn.sources)
+
+    async def find_exercise_video(
+        self,
+        *,
+        user_id: int,
+        day: date,
+        exercise_name: str,
+    ) -> SearchAnswer:
+        """Find concise Vietnamese form cues and public YouTube tutorial links via Google Search."""
+        prompt = (
+            f"Tìm video hướng dẫn kỹ thuật động tác tập '{exercise_name}' trên YouTube "
+            "(video công khai, ngắn gọn, chuẩn kỹ thuật). "
+            "Trả lời tiếng Việt thật ngắn (3–4 gạch đầu dòng cách thực hiện & lỗi hay gặp), "
+            "kèm link YouTube trực tiếp nếu tìm thấy."
+        )
+        contents = [
+            types.Content(
+                role="user",
+                parts=[types.Part.from_text(text=prompt)],
+            )
+        ]
+        turn = await self._gemini.generate(
+            user_id=user_id,
+            day=day,
+            contents=contents,
+            system_instruction=self._system_prompt,
+            model=self._model_fast,
+            use_google_search=True,
+            temperature=0.2,
+        )
+        return SearchAnswer(text=turn.text.strip(), sources=turn.sources)

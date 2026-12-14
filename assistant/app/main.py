@@ -45,6 +45,7 @@ async def _post_init(application: BotApplication) -> None:
             BotCommand("pause", "Tạm dừng tin nhắn tự động"),
             BotCommand("resume", "Bật lại tin nhắn tự động"),
             BotCommand("og_search", "Tìm bài tập trong openGym"),
+            BotCommand("video", "Xem video hướng dẫn động tác tập"),
             BotCommand("ping", "Kiểm tra bot đang hoạt động"),
             BotCommand("cancel", "Hủy thao tác đang nhập"),
         ]

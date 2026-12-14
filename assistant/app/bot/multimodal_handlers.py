@@ -18,6 +18,7 @@ from app.agent.multimodal import GeminiMultimodalService, SearchAnswer
 from app.agent.orchestrator import AgentOrchestrator
 from app.config import Settings
 from app.integrations.garmin_models import DailyMetrics
+from app.integrations.opengym_mcp import OpenGymClient, OpenGymError
 from app.storage.meal_repo import MealEstimate, save_meal
 from app.storage.metrics_repo import upsert_daily_metrics
 from app.storage.profile_repo import get_profile
@@ -404,6 +405,102 @@ async def voice_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             f"Mình nghe bạn nói: {transcript}\n\n{reply.text}",
             reply_markup=markup,
         )
+
+
+def format_video_guide_html(
+    exercise_title: str,
+    meta_line: str,
+    answer: SearchAnswer,
+) -> str:
+    """Format exercise text metadata + form cues + YouTube/web tutorial links."""
+    lines = [f"<b>Hướng dẫn động tác: {html.escape(exercise_title)}</b>"]
+    if meta_line:
+        lines.append(f"<i>{html.escape(meta_line)}</i>")
+    lines.append("")
+    lines.append(answer.text or "Chưa tìm thấy hướng dẫn chi tiết.")
+
+    if answer.sources:
+        # Prioritize YouTube sources first so Telegram shows inline video preview
+        yt_sources = [
+            s for s in answer.sources if "youtube.com" in s.url or "youtu.be" in s.url
+        ]
+        other_sources = [s for s in answer.sources if s not in yt_sources]
+        ordered = (yt_sources + other_sources)[:3]
+        lines.append("")
+        lines.append("<b>Video / Nguồn xem động tác:</b>")
+        for src in ordered:
+            safe_title = html.escape(src.title[:80])
+            safe_url = html.escape(src.url, quote=True)
+            lines.append(f'▶️ <a href="{safe_url}">{safe_title}</a>')
+    return "\n".join(lines)
+
+
+async def video_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handle /video <exercise>: lookup openGym text metadata + find public YouTube tutorial."""
+    if not _is_allowed(update, context):
+        return
+    message = update.effective_message
+    user = update.effective_user
+    if message is None or user is None:
+        return
+
+    query = " ".join(context.args or []).strip()
+    if not query:
+        await message.reply_text(
+            "Cách dùng: <code>/video &lt;tên bài tập&gt;</code>\n"
+            "Ví dụ: <code>/video romanian deadlift</code> hoặc <code>/video plank</code>",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+
+    chat = update.effective_chat
+    if chat is not None:
+        try:
+            await context.bot.send_chat_action(chat_id=chat.id, action=ChatAction.TYPING)
+        except Exception:
+            pass
+
+    settings: Settings = context.application.bot_data["settings"]
+    service: GeminiMultimodalService = context.application.bot_data["multimodal_service"]
+    og_client: OpenGymClient | None = context.application.bot_data.get("opengym_client")
+    profile = await get_profile(settings.database_path, user_id=user.id)
+    tz = profile.zone_info() if profile is not None else settings.timezone
+    today_local = datetime.now(tz).date()
+
+    # Look up canonical name & text-only metadata from openGym (no media per ADR-006)
+    canonical_name = query
+    meta_line = ""
+    if og_client is not None:
+        try:
+            payload = await og_client.search_exercises(query=query, limit=1)
+            exercises = payload.get("exercises")
+            if isinstance(exercises, list) and exercises and isinstance(exercises[0], dict):
+                first = exercises[0]
+                if first.get("name"):
+                    canonical_name = str(first["name"])
+                meta_parts = [
+                    str(first[f]) for f in ("target", "equipment", "body_part") if first.get(f)
+                ]
+                meta_line = " · ".join(meta_parts)
+        except OpenGymError:
+            pass
+
+    try:
+        answer = await service.find_exercise_video(
+            user_id=user.id,
+            day=today_local,
+            exercise_name=canonical_name,
+        )
+    except GeminiError as exc:
+        logger.warning("video_command_failed", user_id=user.id, error=str(exc))
+        await message.reply_text("Mình tạm không tìm được video lúc này. Bạn thử lại sau nhé.")
+        return
+
+    formatted = format_video_guide_html(canonical_name, meta_line, answer)
+    try:
+        await message.reply_text(formatted, parse_mode=ParseMode.HTML)
+    except BadRequest:
+        await message.reply_text(f"{canonical_name}\n\n{answer.text}")
 
 
 async def ask_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

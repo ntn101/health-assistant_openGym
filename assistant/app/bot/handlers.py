@@ -37,6 +37,7 @@ from app.bot.multimodal_handlers import (
     garmin_screenshot_confirm_callback,
     photo_handler,
     photo_intent_callback,
+    video_command,
     voice_handler,
 )
 from app.bot.onboarding import build_onboarding_handler
@@ -582,6 +583,7 @@ def register_handlers(application: BotApplication, settings: Settings) -> None:
     application.add_handler(CommandHandler("pause", pause_command, filters=allowed_filter))
     application.add_handler(CommandHandler("resume", resume_command, filters=allowed_filter))
     application.add_handler(CommandHandler("ask", ask_command, filters=allowed_filter))
+    application.add_handler(CommandHandler("video", video_command, filters=allowed_filter))
     application.add_handler(CommandHandler("review", review_command, filters=allowed_filter))
     application.add_handler(
         CallbackQueryHandler(pending_action_callback, pattern=r"^pa:(ok|edit|no):.+$")

@@ -15,6 +15,7 @@ from app.bot.multimodal_handlers import (
     format_garmin_screenshot_preview,
     format_meal_estimate_html,
     format_search_answer_html,
+    format_video_guide_html,
 )
 from app.integrations.weather import summarize_open_meteo_payload
 from app.storage.meal_repo import MealEstimate, list_meals_for_day, save_meal
@@ -150,3 +151,28 @@ def test_classify_photo_caption() -> None:
     assert classify_photo_caption("ảnh Garmin ngủ đêm qua") == "garmin"
     assert classify_photo_caption("ảnh đẹp") is None
     assert classify_photo_caption(None) is None
+
+
+@pytest.mark.asyncio
+async def test_find_exercise_video_prioritizes_youtube_links() -> None:
+    stub = _StubGemini(
+        GeminiTurnResponse(
+            text="• Giữ lưng thẳng\n• Đẩy hông ra sau",
+            sources=[
+                GroundingSource(title="Blog guide", url="https://example.com/rdl"),
+                GroundingSource(
+                    title="RDL Form YouTube", url="https://www.youtube.com/watch?v=abc123"
+                ),
+            ],
+        )
+    )
+    svc = GeminiMultimodalService(gemini_client=stub, model_fast="gemini-flash")
+    ans = await svc.find_exercise_video(
+        user_id=101, day=date(2026, 12, 14), exercise_name="Romanian Deadlift"
+    )
+    assert stub.last_kwargs["use_google_search"] is True
+    html_out = format_video_guide_html("Romanian Deadlift", "hamstring · barbell", ans)
+    assert "Romanian Deadlift" in html_out
+    yt_pos = html_out.index("youtube.com/watch?v=abc123")
+    blog_pos = html_out.index("example.com/rdl")
+    assert yt_pos < blog_pos
