@@ -4,8 +4,8 @@
 > Mỗi phiên làm việc thêm 1 dòng vào "Nhật ký phiên" (mới nhất ở trên).
 
 ## Phase 0 — Khởi động và lập kế hoạch
-- [ ] Đọc memory, rules, skills; đọc `opengym/CLAUDE.md`, `opengym/mcp/README.md`, `opengym/docs/MCP_REMOTE.md`
-- [ ] Tạo Implementation Plan artifact, được người dùng duyệt
+- [x] Đọc memory, rules, skills; đọc `opengym/CLAUDE.md`, `opengym/mcp/README.md`, `opengym/docs/MCP_REMOTE.md`
+- [x] Tạo Implementation Plan artifact, được người dùng duyệt
 
 ## Phase 1 — Khung dự án
 - [ ] `assistant/` với uv, ruff, mypy, pytest; Dockerfile; compose gốc include openGym
@@ -44,3 +44,4 @@
 
 ## Nhật ký phiên
 <!-- YYYY-MM-DD | phase | đã làm | còn dở | bước tiếp -->
+2026-12-14 | Phase 0 | Đọc rules/skills/memory & tài liệu opengym/; cập nhật PROJECT_MEMORY.md, thêm ADR-011 (lịch tự động theo hồ sơ), cập nhật skills telegram-ux & garmin-data, tạo và duyệt Implementation Plan tổng (Phase 1→10) | Đổi tên thư mục 2 bước `openGym/` → `opengym/` trên Windows | Bắt đầu Phase 1 — Khung dự án

@@ -47,11 +47,11 @@ Từng câu một, có nút chọn nhanh khi có thể, cho phép "Bỏ qua":
 - Tin xem trước + nút: `✅ Lưu` (`pa:ok:<id>`), `✏️ Sửa` (`pa:edit:<id>`), `❌ Bỏ` (`pa:no:<id>`).
 - `Lưu` → gọi tool thật (không dry_run) → báo kết quả + `ignored_fields` nếu có. Hết hạn → báo hết hạn, không ghi.
  
-## Tin tự động
-- 06:00 bản tin sáng: lời chào 1 câu, readiness (màu + 1 lý do), kế hoạch (chạy, sức mạnh, mốc giờ), checklist có nút.
-- 21:00 check-in tối: mục chưa xong, hỏi RPE buổi tập (nút 1–10), đề xuất ghi vào openGym, nhắc giờ ngủ.
-- CN 20:00 tổng kết tuần (model mạnh): số buổi, km, giấc ngủ TB, xu hướng HRV, đề xuất tuần tới (xác nhận trước khi sửa routine).
-- Không gửi tin trong giờ ngủ của người dùng. `/pause` tắt tất cả.
+## Tin tự động (ADR-011 — không hardcode giờ, tính từ hồ sơ; mặc định thức 06:00, ngủ 23:00)
+- **Bản tin sáng** (`wake_time + 30 phút`): lời chào 1 câu, readiness (màu + 1 lý do), kế hoạch (chạy, sức mạnh, mốc giờ), checklist có nút. Nếu vẫn thiếu dữ liệu đêm qua từ Garmin thì dùng check-in chủ quan, ghi rõ là thiếu dữ liệu, và gửi tin cập nhật ngắn khi dữ liệu đồng bộ về.
+- **Check-in tối** (`sleep_time - 90 phút`): mục chưa xong, hỏi RPE buổi tập (nút 1–10), đề xuất ghi vào openGym, nhắc giờ ngủ.
+- **Tổng kết tuần** (Chủ nhật `20:00`, chỉnh được trong hồ sơ; model mạnh): số buổi, km, giấc ngủ TB, xu hướng HRV, đề xuất tuần tới (xác nhận trước khi sửa routine).
+- Không gửi tin trong giờ ngủ của người dùng. `/pause` tắt tất cả. Khi người dùng đổi giờ thức/ngủ hoặc múi giờ, đăng ký lại toàn bộ job.
  
 ## Ảnh và giọng nói
 - `filters.PHOTO`: hỏi nhanh bằng nút "Bữa ăn" / "Ảnh Garmin" / "Khác" nếu caption không nói rõ.

@@ -51,8 +51,9 @@ class DailyMetrics(BaseModel):
 - Lưu `raw_json` theo ngày để debug; khi viết test, ẩn danh rồi lưu vào `tests/fixtures/garmin/`.
 - Buổi chạy chuẩn hóa thành `RunActivity(start, distance_km, duration_min, avg_hr, max_hr, avg_pace_s_per_km, training_effect_aerobic, training_effect_anaerobic)`.
 
-## Lịch đồng bộ
-- 05:30 giờ người dùng: lấy ngày hôm qua (bước, stress, buổi chạy) + đêm qua (ngủ, HRV, Body Battery sáng nay).
+## Lịch đồng bộ (ADR-011)
+- Không hardcode giờ: bắt đầu thử từ `wake_time` trong hồ sơ người dùng (mặc định `06:00` trước khi có hồ sơ), thử lại mỗi 20 phút tối đa 4 lần cho đến khi có dữ liệu giấc ngủ đêm qua (vì dữ liệu chỉ có sau khi đồng hồ đồng bộ với điện thoại).
+- Mỗi lần chạy lấy ngày hôm qua (bước, stress, buổi chạy) + đêm qua (ngủ, HRV, Body Battery sáng nay). Nếu bản tin sáng đã gửi trong trạng thái thiếu dữ liệu mà lần thử sau lấy được dữ liệu đêm qua → kích hoạt gửi tin cập nhật ngắn trên Telegram.
 - `/sync` theo yêu cầu. Tối đa 1 lần / 10 phút; lỗi 429 → chờ, không lặp.
 - Thư viện là sync → gọi qua `asyncio.to_thread`.
 

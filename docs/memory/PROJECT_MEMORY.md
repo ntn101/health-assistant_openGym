@@ -61,8 +61,14 @@ Luồng dữ liệu:
 - Quy tắc tool: đọc trước khi ghi; tìm id bằng `search_exercises`; hỏi `preview_session` trước khi nói con số mức tạ;
   ghi thử bằng `dry_run` rồi mới lưu sau khi người dùng đồng ý; `update_routine` dùng `expected_revision`;
   `delete_routine` cần `confirm: true` + `expected_revision`; trường lạ trả về trong `ignored_fields`.
-- `log_workout`: tối đa 20 buổi/giờ, gọi trùng chỉ ghi 1 lần, hỗ trợ cardio ("20 min treadmill...").
-- Giới hạn token: 120 đọc/phút, 60 ghi/giờ; tối đa 10 token/profile; hết hạn 7/30/90/365 ngày.
+- `log_workout`: tối đa 20 buổi/giờ, gọi trùng chỉ ghi 1 lần, hỗ trợ cardio ("20 min treadmill..."). Lưu ý (`opengym/mcp/README.md`): buổi ghi qua `log_workout` là buổi freestyle (id bắt đầu bằng `mw`), có tính vào lịch sử/1RM/PR/muscle map nhưng **không tick hoàn thành ngày tập theo lịch tuần**, không hỗ trợ superset/per-side, không sửa/xóa được qua MCP.
+- Phản hồi MCP (`opengym/mcp/src/server.js` v0.2.0): kết quả trả JSON dạng chuỗi trong `content[0].text` (không dùng `structuredContent`), lỗi trả `isError: true`.
+- Quy ước bài tập đặc biệt (`opengym/mcp/src/server.js`, `opengym/docs/AI_COACH.md`):
+  - Cardio trong routine dùng `minutes`, `speed`, `incline`, `speed_unit` (`kmh`/`mph`); không áp dụng lên slot đang ở chế độ distance.
+  - Bài bodyweight (`bodyweight: true`): `weight` là tạ gắn thêm (0 là bình thường); bài một bên (`side: true`): `reps` là tổng 2 bên; bài dây kháng lực (`bands`) từ chối `weight`.
+  - Routine có thể xếp vào `folder`; thư mục tên `Archive` (hoặc tương đương) bị ẩn khỏi đồng hồ — không xếp routine đang tập vào đó.
+- Giới hạn token (`opengym/docs/API_TOKENS.md`, `opengym/docs/MCP_REMOTE.md`): 120 đọc/phút, 60 ghi/giờ; 30 request bị từ chối/phút/IP → 429; tối đa 10 token/profile; hạn 7/30/90 (mặc định)/365 ngày; tự vô hiệu ngay khi thu hồi, đổi mật khẩu hoặc "Sign out everywhere".
+- **Cảnh báo repo**: repo hiện chứa mã nguồn `opengym/` kèm media có giấy phép riêng (Gym visual), **không push lên remote public**. Chuẩn hóa tên thư mục là `opengym/` (chữ thường) để khớp `docker-compose.yml`, rules và `.gitignore`.
 - openGym có AI Coach riêng (hỗ trợ Gemini) nhưng chạy trong app openGym; dự án này KHÔNG dùng nó, mà dùng MCP.
 - **Media bài tập** (ảnh/GIF) có giấy phép riêng của Gym visual: KHÔNG gửi vào Gemini, KHÔNG gửi qua Telegram.
 - openGym không có đường đọc dữ liệu sức khỏe Garmin hằng ngày (Health API của Garmin chỉ cấp cho doanh nghiệp).
@@ -81,9 +87,9 @@ Luồng dữ liệu:
   Grounding with Google Search (gọi riêng, không trộn với function calling nếu model không hỗ trợ).
 ## 6. Trạng thái hiện tại
 
-- Phase hiện tại: **0 — chưa bắt đầu** (xem PROGRESS.md)
-- Việc dở dang: (trống)
-- Vấn đề đang chặn: (trống)
+- Phase hiện tại: **Phase 0 hoàn thành** — sẵn sàng bắt đầu **Phase 1 (Khung dự án)** (xem PROGRESS.md)
+- Việc dở dang: Người dùng chạy lệnh đổi tên thư mục 2 bước thành `opengym/` (chữ thường) trên Windows; trước Phase 2 kiểm tra `COMPOSE_PROFILES=mcp` trong `.env` gốc, `MCP=on` trong `opengym/.env`, và `/mcp/health` trả OK.
+- Vấn đề đang chặn: (trống — `.env` đã có Telegram bot token, user id, Gemini API key, token `ogt_`; Garmin sẽ điền trước Phase 3)
 
 ## 7. Cần kiểm chứng
 
