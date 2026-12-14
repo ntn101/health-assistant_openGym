@@ -54,3 +54,4 @@
 
 ## Upstream wishlist (tính năng mong openGym có)
 - MCP tool `log_measurements` (ghi số đo vòng cơ thể vào openGym tương ứng với `get_measurements`, hiện chỉ có chiều đọc).
+- Frontend deep link mở thẳng chi tiết/video một bài tập đơn lẻ (`#/exercise/<id>` hoặc `#/library?ex=<id>`).

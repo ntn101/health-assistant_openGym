@@ -43,6 +43,7 @@ from app.bot.onboarding import build_onboarding_handler
 from app.config import Settings
 from app.integrations.garmin import GarminAuthError, GarminConnectionError, GarminRateLimitError
 from app.integrations.garmin_models import GarminSyncResult, RunActivity
+from app.integrations.opengym_links import exercise_url, routine_url
 from app.integrations.opengym_mcp import OpenGymAuthError, OpenGymClient, OpenGymError
 from app.jobs.daily_jobs import (
     build_checklist_keyboard,
@@ -70,8 +71,13 @@ def format_pong_message(now: datetime, tz: ZoneInfo) -> str:
     return f"pong — {local_now.strftime('%H:%M:%S %d/%m/%Y')} ({tz_label})"
 
 
-def format_exercise_search_results(query: str, payload: dict[str, Any]) -> str:
-    """Format up to 5 openGym exercise search results as text-only HTML (no media)."""
+def format_exercise_search_results(
+    query: str,
+    payload: dict[str, Any],
+    *,
+    opengym_web_url: str | None = None,
+) -> str:
+    """Format up to 5 openGym exercise search results as text-only HTML (with web links)."""
     safe_query = html.escape(query)
     raw_exercises = payload.get("exercises")
     exercises: list[dict[str, Any]] = (
@@ -98,7 +104,14 @@ def format_exercise_search_results(query: str, payload: dict[str, Any]) -> str:
             if ex.get(field)
         ]
         meta = f" — {', '.join(meta_parts)}" if meta_parts else ""
-        lines.append(f"{idx}. <b>{name}</b>{meta} <code>[{ex_id}]</code>")
+        target_str = str(ex.get("target") or ex.get("body_part") or "")
+        link = exercise_url(opengym_web_url, target=target_str)
+        link_part = (
+            f' · <a href="{html.escape(link, quote=True)}">Xem trên openGym</a>'
+            if link is not None
+            else ""
+        )
+        lines.append(f"{idx}. <b>{name}</b>{meta} <code>[{ex_id}]</code>{link_part}")
 
     return "\n".join(lines)
 
@@ -240,9 +253,12 @@ async def og_search_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         )
         return
 
+    settings: Settings | None = context.application.bot_data.get("settings")
+    web_url = settings.opengym_web_url if settings is not None else None
     await message.reply_text(
-        format_exercise_search_results(query, payload),
+        format_exercise_search_results(query, payload, opengym_web_url=web_url),
         parse_mode=ParseMode.HTML,
+        disable_web_page_preview=True,
     )
 
 
@@ -309,7 +325,7 @@ _READINESS_BADGE: dict[str, str] = {
 }
 
 
-def format_daily_plan(plan: DailyPlan) -> str:
+def format_daily_plan(plan: DailyPlan, *, opengym_web_url: str | None = None) -> str:
     """Format a deterministic DailyPlan into concise Vietnamese HTML for /today."""
     rd = plan.readiness
     badge = _READINESS_BADGE.get(rd.color, rd.color)
@@ -337,8 +353,15 @@ def format_daily_plan(plan: DailyPlan) -> str:
 
     if plan.strength_session is not None:
         st = plan.strength_session
+        r_link = routine_url(opengym_web_url, st.routine_id)
+        link_html = (
+            f' — <a href="{html.escape(r_link, quote=True)}">Mở trên openGym</a>'
+            if r_link is not None
+            else ""
+        )
         lines.append(
             f"• Sức mạnh/Mobility: <b>{html.escape(st.title)}</b> ({st.duration_min} phút)"
+            f"{link_html}"
         )
         if st.rpe_cap is not None:
             lines.append(f"  <i>Giữ RPE ≤ {st.rpe_cap:.0f}, bỏ set cuối.</i>")
@@ -399,11 +422,15 @@ async def today_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         return
     plan, items = generated
 
-    body = f"{format_daily_plan(plan)}\n\n{format_checklist_progress(items)}"
+    body = (
+        f"{format_daily_plan(plan, opengym_web_url=settings.opengym_web_url)}\n\n"
+        f"{format_checklist_progress(items)}"
+    )
     await message.reply_text(
         body,
         parse_mode=ParseMode.HTML,
         reply_markup=build_checklist_keyboard(items),
+        disable_web_page_preview=True,
     )
 
 
