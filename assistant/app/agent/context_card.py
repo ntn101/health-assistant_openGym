@@ -45,7 +45,6 @@ def build_context_card(
     memories: list[MemoryNote],
     today: date,
     measurements: dict[str, float] | None = None,
-    opengym_web_url: str | None = None,
 ) -> str:
     """Build a compact, privacy-minimized context card for the current turn."""
     tomorrow = today + timedelta(days=1)
@@ -122,15 +121,6 @@ def build_context_card(
             for k, v in list(measurements.items())[:10]
         ]
         lines.append("Số đo cơ thể gần nhất: " + ", ".join(meas_parts))
-
-    if opengym_web_url:
-        base = opengym_web_url.strip().rstrip("/")
-        if base:
-            lines.append(
-                f"Link openGym web (gắn bằng thẻ HTML <a href='...'> khi gợi ý bài/routine): "
-                f"routine={base}/#/plan/r/<routine_id> · "
-                f"nhóm cơ={base}/#/muscles?m=<muscle> · thư viện={base}/#/library."
-            )
 
     if memories:
         mem_text = "; ".join(f"[{m.category}] {m.content}" for m in memories[:6])

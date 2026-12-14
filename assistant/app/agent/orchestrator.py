@@ -23,7 +23,6 @@ from app.agent.client import (
 from app.agent.context_card import build_context_card, load_system_prompt
 from app.agent.tools import ToolSpec, build_tool_registry
 from app.agent.validators import DailyPlanDraft, validate_daily_plan_draft
-from app.integrations.opengym_links import routine_url
 from app.integrations.opengym_mcp import OpenGymClient, OpenGymError
 from app.integrations.weather import WeatherClient
 from app.planner.default_plan import default_plan
@@ -160,12 +159,10 @@ class AgentOrchestrator:
         system_prompt: str | None = None,
         tool_registry: dict[str, ToolSpec] | None = None,
         weather_client: WeatherClient | None = None,
-        opengym_web_url: str = "",
     ) -> None:
         self._gemini = gemini_client
         self._opengym = opengym_client
         self._weather = weather_client
-        self._opengym_web_url = opengym_web_url
         self._db_path = db_path
         self._model_fast = model_fast
         self._model_smart = model_smart
@@ -210,7 +207,6 @@ class AgentOrchestrator:
             memories=memories,
             today=today,
             measurements=measurements,
-            opengym_web_url=self._opengym_web_url,
         )
         return profile, plan, card
 
@@ -588,18 +584,6 @@ class AgentOrchestrator:
         )
 
         msg_lines = ["✅ Đã lưu thành công vào openGym!"]
-        if record.tool in ("create_routine", "update_routine"):
-            saved_id = (
-                (result.get("routine_id") or result.get("id"))
-                if isinstance(result, dict)
-                else None
-            ) or record.args.get("routine_id")
-            r_link = routine_url(self._opengym_web_url, str(saved_id) if saved_id else None)
-            if r_link is not None:
-                msg_lines.append(
-                    f'🔗 <a href="{html.escape(r_link, quote=True)}">'
-                    "Mở routine trên openGym để xem video động tác</a>"
-                )
         if ignored_fields:
             msg_lines.append(
                 "<i>Lưu ý — các trường openGym không áp dụng: "

@@ -128,9 +128,8 @@ class _FakeMessage:
         text: str,
         parse_mode: str | None = None,
         reply_markup: Any = None,
-        disable_web_page_preview: bool = False,
     ) -> None:
-        del parse_mode, reply_markup, disable_web_page_preview
+        del parse_mode, reply_markup
         self.replies.append(text)
 
 

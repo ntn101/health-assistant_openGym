@@ -95,7 +95,6 @@ def build_application(settings: Settings) -> BotApplication:
         gemini_client=gemini_client,
         opengym_client=opengym_client,
         weather_client=weather_client,
-        opengym_web_url=settings.opengym_web_url,
         db_path=settings.database_path,
         model_fast=settings.gemini_model_fast,
         model_smart=settings.gemini_model_smart,
