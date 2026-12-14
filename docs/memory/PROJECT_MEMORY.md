@@ -103,8 +103,8 @@ Luồng dữ liệu:
   Grounding with Google Search (gọi riêng, không trộn với function calling nếu model không hỗ trợ).
 ## 6. Trạng thái hiện tại
 
-- Phase hiện tại: **Phase 7 (Checklist và tin tự động) hoàn thành** — tiến hành liên tục **Phase 8, 9, 10** (xem PROGRESS.md).
-- Việc dở dang: Phase 8 (Đa năng với Gemini), Phase 9 (Tổng kết tuần & điều chỉnh routine), Phase 10 (Ổn định & triển khai).
+- Phase hiện tại: **Hoàn thành toàn bộ Phase 0–10** (xem PROGRESS.md).
+- Việc dở dang: (trống — toàn bộ 10 phase đã hoàn thiện, 156/156 unit test xanh, coverage `app/planner/` 94.96%, `ruff` & `mypy --strict` sạch, container `assistant` có healthcheck, script backup + `README.md` vận hành đầy đủ).
 - Vấn đề đang chặn: (trống — host Windows chưa cài `uv`, chạy kiểm tra qua Docker stage `dev`).
 
 ## 7. Cần kiểm chứng

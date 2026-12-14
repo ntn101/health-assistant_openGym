@@ -15,6 +15,7 @@ from app.config import Settings
 from app.integrations.garmin import GarminClient
 from app.integrations.opengym_mcp import OpenGymClient
 from app.integrations.weather import WeatherClient
+from app.jobs.alerts import ErrorAlertTracker
 from app.jobs.garmin_sync import GarminSyncCoordinator
 from app.jobs.scheduler import schedule_all_users_jobs
 from app.logging_config import configure_logging
@@ -98,6 +99,7 @@ def build_application(settings: Settings) -> BotApplication:
         model_fast=settings.gemini_model_fast,
         model_smart=settings.gemini_model_smart,
     )
+    application.bot_data["error_alerts"] = ErrorAlertTracker()
     garmin_client = GarminClient(token_dir=settings.garmin_token_dir)
     application.bot_data["garmin_client"] = garmin_client
     application.bot_data["garmin_sync"] = GarminSyncCoordinator(

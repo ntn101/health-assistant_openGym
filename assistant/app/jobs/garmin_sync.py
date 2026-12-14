@@ -151,6 +151,9 @@ async def scheduled_garmin_sync_job(context: ContextTypes.DEFAULT_TYPE) -> None:
     profile = await get_profile(settings.database_path, user_id=data.user_id)
     user_tz = profile.zone_info() if profile is not None else settings.timezone
 
+    alerts = context.application.bot_data.get("error_alerts")
+    error_detail: str | None = None
+
     try:
         result = await coordinator.sync_user(
             user_id=data.user_id,
@@ -159,10 +162,10 @@ async def scheduled_garmin_sync_job(context: ContextTypes.DEFAULT_TYPE) -> None:
         )
     except GarminAuthError:
         logger.warning("garmin_sync_job_auth_failed", user_id=data.user_id)
-        return
+        error_detail = "Phiên đăng nhập Garmin hết hạn (cần chạy lại garmin_login)."
     except GarminRateLimitError:
         logger.warning("garmin_sync_job_rate_limited", user_id=data.user_id)
-        return
+        error_detail = "Garmin giới hạn tốc độ truy cập (429)."
     except GarminConnectionError as exc:
         logger.warning(
             "garmin_sync_job_connection_failed",
@@ -170,7 +173,24 @@ async def scheduled_garmin_sync_job(context: ContextTypes.DEFAULT_TYPE) -> None:
             attempt=data.attempt,
             error=str(exc),
         )
+        error_detail = "Không kết nối được Garmin Connect."
+
+    if error_detail is not None:
+        if alerts is not None:
+            alert_html = alerts.record_failure(
+                user_id=data.user_id, service="Garmin", detail=error_detail
+            )
+            if alert_html is not None:
+                try:
+                    await context.bot.send_message(
+                        chat_id=data.user_id, text=alert_html, parse_mode="HTML"
+                    )
+                except Exception:
+                    pass
         return
+
+    if alerts is not None:
+        alerts.record_success("Garmin")
 
     if result.has_overnight_sleep:
         from app.jobs.daily_jobs import send_sleep_sync_followup
