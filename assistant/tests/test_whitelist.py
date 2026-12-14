@@ -134,4 +134,4 @@ def test_register_handlers_attaches_phase_handlers(monkeypatch: pytest.MonkeyPat
     app = build_application(settings)
     app.handlers.clear()
     register_handlers(app, settings)
-    assert len(app.handlers[0]) == 5
+    assert len(app.handlers[0]) == 6

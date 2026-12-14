@@ -26,6 +26,7 @@ async def _post_init(application: BotApplication) -> None:
     await application.bot.set_my_commands(
         [
             BotCommand("start", "Chào và thiết lập hồ sơ cá nhân"),
+            BotCommand("today", "Kế hoạch tập luyện & checklist hôm nay"),
             BotCommand("profile", "Xem hoặc sửa hồ sơ cá nhân"),
             BotCommand("goal", "Xem hoặc sửa mục tiêu tập luyện"),
             BotCommand("schedule", "Xem hoặc sửa lịch sinh hoạt & tập"),

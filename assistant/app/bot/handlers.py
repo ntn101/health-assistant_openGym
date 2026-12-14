@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import html
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -18,6 +18,10 @@ from app.integrations.garmin import GarminAuthError, GarminConnectionError, Garm
 from app.integrations.garmin_models import GarminSyncResult, RunActivity
 from app.integrations.opengym_mcp import OpenGymAuthError, OpenGymClient, OpenGymError
 from app.jobs.garmin_sync import GarminSyncCoordinator, SyncCooldownError
+from app.planner.default_plan import default_plan
+from app.planner.models import DailyPlan
+from app.storage.metrics_repo import list_daily_metrics, list_run_activities
+from app.storage.profile_repo import get_profile
 
 type BotApplication = Application[Any, Any, Any, Any, Any, Any]
 
@@ -268,6 +272,125 @@ async def sync_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     )
 
 
+_READINESS_BADGE: dict[str, str] = {
+    "green": "🟢 Xanh",
+    "yellow": "🟡 Vàng",
+    "red": "🔴 Đỏ",
+}
+
+
+def format_daily_plan(plan: DailyPlan) -> str:
+    """Format a deterministic DailyPlan into concise Vietnamese HTML for /today."""
+    rd = plan.readiness
+    badge = _READINESS_BADGE.get(rd.color, rd.color)
+    conf_note = " (độ tin cậy thấp)" if rd.confidence == "low" else ""
+
+    lines = [
+        f"<b>Kế hoạch hôm nay ({plan.day.strftime('%d/%m/%Y')})</b>",
+        f"<b>Readiness:</b> {badge} — {rd.score:.0f}/100{conf_note}",
+    ]
+    for reason in rd.reasons[:2]:
+        lines.append(f"• {html.escape(reason)}")
+
+    lines.append("")
+    lines.append("<b>Vận động hôm nay:</b>")
+    run = plan.run_session
+    if run.session_type == "rest":
+        lines.append(f"• Chạy bộ: {html.escape(run.title)}")
+    else:
+        km_str = f" (~{run.distance_km:.1f} km)" if run.distance_km else ""
+        zone_str = run.target_hr_zone or run.target_rpe
+        lines.append(
+            f"• Chạy bộ: <b>{html.escape(run.title)}</b> — "
+            f"{run.duration_min} phút{km_str} · {html.escape(zone_str)}"
+        )
+
+    if plan.strength_session is not None:
+        st = plan.strength_session
+        lines.append(
+            f"• Sức mạnh/Mobility: <b>{html.escape(st.title)}</b> ({st.duration_min} phút)"
+        )
+        if st.rpe_cap is not None:
+            lines.append(f"  <i>Giữ RPE ≤ {st.rpe_cap:.0f}, bỏ set cuối.</i>")
+
+    if plan.scheduled_workouts:
+        lines.append("")
+        lines.append("<b>Khung giờ dự kiến:</b>")
+        for item in plan.scheduled_workouts:
+            if item.deferred or item.start_time is None:
+                lines.append(f"• {html.escape(item.title)}: đề xuất dời ngày")
+            else:
+                lines.append(
+                    f"• {item.start_time.strftime('%H:%M')} — "
+                    f"{html.escape(item.title)} ({item.duration_min} phút)"
+                )
+            if item.adjusted_reason:
+                lines.append(f"  <i>{html.escape(item.adjusted_reason)}</i>")
+
+    lines.append("")
+    lines.append(f"<b>Checklist ({len(plan.checklist)} mục):</b>")
+    for chk in plan.checklist:
+        due = f" ({chk.due_time.strftime('%H:%M')})" if chk.due_time is not None else ""
+        lines.append(f"☐ {html.escape(chk.title)}{due}")
+
+    if plan.notes:
+        lines.append("")
+        for note in plan.notes[:2]:
+            lines.append(f"<i>Lưu ý: {html.escape(note)}</i>")
+
+    return "\n".join(lines)
+
+
+async def today_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Display today's deterministic plan using app/planner/default_plan (Phase 5)."""
+    message = update.effective_message
+    user = update.effective_user
+    if message is None or user is None:
+        return
+
+    settings: Settings = context.application.bot_data["settings"]
+    profile = await get_profile(settings.database_path, user_id=user.id)
+    if profile is None:
+        await message.reply_text(
+            "Bạn chưa có hồ sơ cá nhân. Gõ /start để thiết lập nhanh trước khi xem /today nhé!",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+
+    today_local = datetime.now(profile.zone_info()).date()
+    start_28d = today_local - timedelta(days=28)
+
+    metrics_history = await list_daily_metrics(
+        settings.database_path,
+        user_id=user.id,
+        start_date=start_28d,
+        end_date=today_local,
+    )
+    runs_history = await list_run_activities(
+        settings.database_path,
+        user_id=user.id,
+        start_date=start_28d,
+        end_date=today_local,
+    )
+
+    week_plan: dict[str, Any] | None = None
+    og_client: OpenGymClient | None = context.application.bot_data.get("opengym_client")
+    if og_client is not None:
+        try:
+            week_plan = await og_client.get_week_plan()
+        except Exception as exc:
+            logger.warning("today_opengym_week_plan_unavailable", error=str(exc))
+
+    plan = default_plan(
+        profile,
+        metrics_history=metrics_history,
+        runs_history=runs_history,
+        week_plan_from_opengym=week_plan,
+        today=today_local,
+    )
+    await message.reply_text(format_daily_plan(plan), parse_mode=ParseMode.HTML)
+
+
 async def unauthorized_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Ignore messages from non-whitelisted users and log a WARNING."""
     del context
@@ -289,4 +412,5 @@ def register_handlers(application: BotApplication, settings: Settings) -> None:
     application.add_handler(CommandHandler("ping", ping_handler, filters=allowed_filter))
     application.add_handler(CommandHandler("og_search", og_search_handler, filters=allowed_filter))
     application.add_handler(CommandHandler("sync", sync_handler, filters=allowed_filter))
+    application.add_handler(CommandHandler("today", today_handler, filters=allowed_filter))
     application.add_handler(MessageHandler(unauthorized_filter, unauthorized_handler))

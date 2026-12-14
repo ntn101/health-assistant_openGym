@@ -103,8 +103,8 @@ Luồng dữ liệu:
   Grounding with Google Search (gọi riêng, không trộn với function calling nếu model không hỗ trợ).
 ## 6. Trạng thái hiện tại
 
-- Phase hiện tại: **Phase 4 (Hồ sơ người dùng / Onboarding) hoàn thành** — sẵn sàng bắt đầu **Phase 5 (Planner — hàm thuần)** (xem PROGRESS.md).
-- Việc dở dang: (trống — đã có `profile_models.py`, `profile_repo.py`, `scheduler.py`, `onboarding.py`, cập nhật `garmin_sync.py`, `handlers.py`, `main.py`; 92/92 unit test xanh, `ruff` & `mypy --strict` sạch; đã nghiệm thu `/start`, `/profile`, `/goal`, `/schedule` trên Telegram OK).
+- Phase hiện tại: **Phase 5 (Planner — hàm thuần) hoàn thành** — sẵn sàng bắt đầu **Phase 6 (Agent Gemini)** (xem PROGRESS.md).
+- Việc dở dang: (trống — đã có `app/planner/`: `constants.py`, `models.py`, `readiness.py`, `running.py`, `strength.py`, `schedule.py`, `checklist.py`, `default_plan.py` + lệnh `/today`; 125/125 unit test xanh, coverage `app/planner/` 94.65%, `ruff` & `mypy --strict` sạch; đã nghiệm thu `/today` trên Telegram OK).
 - Vấn đề đang chặn: (trống — host Windows chưa cài `uv`, chạy kiểm tra qua Docker stage `dev`).
 
 ## 7. Cần kiểm chứng
