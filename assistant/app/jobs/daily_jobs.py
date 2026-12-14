@@ -17,8 +17,10 @@ from telegram.ext import ContextTypes
 
 from app.config import Settings
 from app.integrations.opengym_mcp import OpenGymClient
+from app.integrations.weather import WeatherClient
 from app.planner.default_plan import default_plan
 from app.planner.models import DailyPlan, MorningCheckIn
+from app.storage.meal_repo import list_meals_for_day
 from app.storage.metrics_repo import is_user_paused, list_daily_metrics, list_run_activities
 from app.storage.plan_repo import (
     PersistedChecklistItem,
@@ -294,6 +296,15 @@ async def morning_brief_job(context: ContextTypes.DEFAULT_TYPE) -> None:
         pending_followup[user_id] = today_local.isoformat()
 
     text = format_morning_brief_text(plan, items)
+    weather_client: WeatherClient | None = context.application.bot_data.get("weather_client")
+    if weather_client is not None:
+        try:
+            forecast = await weather_client.get_forecast(hours=12)
+            if forecast.alert_text:
+                text += f"\n\n🌦️ <b>Thời tiết:</b> {html.escape(forecast.alert_text)}"
+        except Exception as exc:
+            logger.warning("morning_brief_weather_unavailable", error=str(exc))
+
     await context.bot.send_message(
         chat_id=user_id,
         text=text,
@@ -378,6 +389,16 @@ async def evening_checkin_job(context: ContextTypes.DEFAULT_TYPE) -> None:
             lines.append(f"• {html.escape(item.title)}")
     else:
         lines.append("Hôm nay bạn đã hoàn thành hết checklist! 🎉")
+
+    meals = await list_meals_for_day(settings.database_path, user_id=user_id, day=today_local)
+    if meals:
+        total_kcal = sum(m.estimated_kcal or 0 for m in meals)
+        total_prot = sum(m.protein_g or 0.0 for m in meals)
+        lines.append("")
+        lines.append(
+            f"<b>Bữa ăn đã ghi ({len(meals)} bữa — ước lượng):</b> "
+            f"~{total_kcal} kcal · ~{total_prot:.0f}g đạm"
+        )
 
     sleep_str = profile.schedule.sleep_time.strftime("%H:%M")
     lines.append("")

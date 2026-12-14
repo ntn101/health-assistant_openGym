@@ -45,6 +45,14 @@ class ToolCallRequest:
 
 
 @dataclass(frozen=True)
+class GroundingSource:
+    """Web citation returned by Gemini Google Search grounding."""
+
+    title: str
+    url: str
+
+
+@dataclass(frozen=True)
 class GeminiTurnResponse:
     """Normalized response from a single Gemini generate_content call."""
 
@@ -54,6 +62,7 @@ class GeminiTurnResponse:
     input_tokens: int = 0
     output_tokens: int = 0
     model: str = ""
+    sources: list[GroundingSource] = field(default_factory=list)
 
 
 class GeminiClientProtocol(Protocol):
@@ -69,6 +78,7 @@ class GeminiClientProtocol(Protocol):
         model: str | None = None,
         function_declarations: list[types.FunctionDeclaration] | None = None,
         response_schema: type[BaseModel] | None = None,
+        use_google_search: bool = False,
         temperature: float = 0.4,
     ) -> GeminiTurnResponse: ...
 
@@ -117,6 +127,7 @@ class GeminiClient:
         model: str | None = None,
         function_declarations: list[types.FunctionDeclaration] | None = None,
         response_schema: type[BaseModel] | None = None,
+        use_google_search: bool = False,
         temperature: float = 0.4,
     ) -> GeminiTurnResponse:
         """Invoke Gemini asynchronously with daily cap check, retry, and usage accounting."""
@@ -141,7 +152,9 @@ class GeminiClient:
             "temperature": temperature,
             "automatic_function_calling": types.AutomaticFunctionCallingConfig(disable=True),
         }
-        if function_declarations:
+        if use_google_search:
+            config_kwargs["tools"] = [types.Tool(google_search=types.GoogleSearch())]
+        elif function_declarations:
             config_kwargs["tools"] = [types.Tool(function_declarations=function_declarations)]
         if response_schema is not None:
             config_kwargs["response_mime_type"] = "application/json"
@@ -210,6 +223,19 @@ class GeminiClient:
             if isinstance(fallback_text, str):
                 text = fallback_text.strip()
 
+        sources: list[GroundingSource] = []
+        if candidates:
+            gm = getattr(candidates[0], "grounding_metadata", None)
+            chunks = getattr(gm, "grounding_chunks", None) or []
+            seen_urls: set[str] = set()
+            for chunk in chunks:
+                web = getattr(chunk, "web", None)
+                url = getattr(web, "uri", None)
+                title = getattr(web, "title", None) or url
+                if isinstance(url, str) and url and url not in seen_urls:
+                    seen_urls.add(url)
+                    sources.append(GroundingSource(title=str(title), url=url))
+
         return GeminiTurnResponse(
             text=text,
             tool_calls=tool_calls,
@@ -217,6 +243,7 @@ class GeminiClient:
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             model=target_model,
+            sources=sources,
         )
 
     @retry(

@@ -40,8 +40,10 @@ class _FakeGeminiClient:
         model: str | None = None,
         function_declarations: Any = None,
         response_schema: Any = None,
+        use_google_search: bool = False,
         temperature: float = 0.4,
     ) -> GeminiTurnResponse:
+        del use_google_search
         self.calls.append(
             {
                 "user_id": user_id,

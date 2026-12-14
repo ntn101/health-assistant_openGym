@@ -7,11 +7,13 @@ from telegram import BotCommand
 from telegram.ext import Application
 
 from app.agent.client import GeminiClient
+from app.agent.multimodal import GeminiMultimodalService
 from app.agent.orchestrator import AgentOrchestrator
 from app.bot.handlers import BotApplication, register_handlers
 from app.config import Settings
 from app.integrations.garmin import GarminClient
 from app.integrations.opengym_mcp import OpenGymClient
+from app.integrations.weather import WeatherClient
 from app.jobs.garmin_sync import GarminSyncCoordinator
 from app.jobs.scheduler import schedule_all_users_jobs
 from app.logging_config import configure_logging
@@ -32,6 +34,7 @@ async def _post_init(application: BotApplication) -> None:
             BotCommand("checklist", "Checklist hôm nay có nút đánh dấu"),
             BotCommand("readiness", "Điểm sẵn sàng & check-in sáng"),
             BotCommand("week", "Kế hoạch 7 ngày (chạy + sức mạnh)"),
+            BotCommand("ask", "Hỏi đáp kiến thức có nguồn Google Search"),
             BotCommand("sync", "Đồng bộ dữ liệu Garmin ngay"),
             BotCommand("profile", "Xem hoặc sửa hồ sơ cá nhân"),
             BotCommand("goal", "Xem hoặc sửa mục tiêu tập luyện"),
@@ -72,10 +75,17 @@ def build_application(settings: Settings) -> BotApplication:
         db_path=settings.database_path,
         daily_request_cap=settings.llm_daily_request_cap,
     )
+    weather_client = WeatherClient(lat=settings.home_lat, lon=settings.home_lon)
+    application.bot_data["weather_client"] = weather_client
     application.bot_data["gemini_client"] = gemini_client
+    application.bot_data["multimodal_service"] = GeminiMultimodalService(
+        gemini_client=gemini_client,
+        model_fast=settings.gemini_model_fast,
+    )
     application.bot_data["agent_orchestrator"] = AgentOrchestrator(
         gemini_client=gemini_client,
         opengym_client=opengym_client,
+        weather_client=weather_client,
         db_path=settings.database_path,
         model_fast=settings.gemini_model_fast,
         model_smart=settings.gemini_model_smart,

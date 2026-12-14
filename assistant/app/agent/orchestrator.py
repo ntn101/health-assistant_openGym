@@ -24,6 +24,7 @@ from app.agent.context_card import build_context_card, load_system_prompt
 from app.agent.tools import ToolSpec, build_tool_registry
 from app.agent.validators import DailyPlanDraft, validate_daily_plan_draft
 from app.integrations.opengym_mcp import OpenGymClient, OpenGymError
+from app.integrations.weather import WeatherClient
 from app.planner.default_plan import default_plan
 from app.planner.models import DailyPlan
 from app.storage.agent_repo import (
@@ -138,9 +139,11 @@ class AgentOrchestrator:
         model_smart: str,
         system_prompt: str | None = None,
         tool_registry: dict[str, ToolSpec] | None = None,
+        weather_client: WeatherClient | None = None,
     ) -> None:
         self._gemini = gemini_client
         self._opengym = opengym_client
+        self._weather = weather_client
         self._db_path = db_path
         self._model_fast = model_fast
         self._model_smart = model_smart
@@ -242,6 +245,23 @@ class AgentOrchestrator:
                 end_date=today,
             )
             result = {"days": days, "runs": [r.model_dump(mode="json") for r in runs]}
+        elif name == "get_weather":
+            hours = max(1, min(48, int(args.get("hours", 12))))
+            if self._weather is None:
+                result = {"error": "Chưa cấu hình dịch vụ thời tiết."}
+            else:
+                try:
+                    summary = await self._weather.get_forecast(hours=hours)
+                    result = {
+                        "temp_min_c": summary.temp_min_c,
+                        "temp_max_c": summary.temp_max_c,
+                        "max_apparent_c": summary.max_apparent_c,
+                        "max_rain_prob": summary.max_rain_prob,
+                        "total_rain_mm": summary.total_rain_mm,
+                        "alert": summary.alert_text,
+                    }
+                except Exception as exc:
+                    result = {"error": f"Không lấy được thời tiết: {exc}"}
         elif name == "save_memory_note":
             category = str(args.get("category") or "preference")
             content = str(args.get("content") or "").strip()

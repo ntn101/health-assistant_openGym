@@ -45,6 +45,7 @@ INTERNAL_READ_TOOLS: frozenset[str] = frozenset(
         "get_recent_runs",
         "get_profile",
         "get_checklist",
+        "get_weather",
     }
 )
 
@@ -161,6 +162,20 @@ def _build_internal_declarations() -> list[ToolSpec]:
             "get_profile",
             "Get the user's saved profile (goals, equipment, schedule, injury notes).",
             {"type": "OBJECT", "properties": {}},
+        ),
+        (
+            "get_weather",
+            "Get short-term local weather forecast (temperature, rain probability, heat alert) "
+            "from Open-Meteo for the next N hours to advise on outdoor running.",
+            {
+                "type": "OBJECT",
+                "properties": {
+                    "hours": {
+                        "type": "INTEGER",
+                        "description": "Hours ahead to forecast (default 12, max 48).",
+                    }
+                },
+            },
         ),
         (
             "save_memory_note",

@@ -31,6 +31,13 @@ from app.bot.checklist_ui import (
     resume_command,
     week_command,
 )
+from app.bot.multimodal_handlers import (
+    ask_command,
+    garmin_screenshot_confirm_callback,
+    photo_handler,
+    photo_intent_callback,
+    voice_handler,
+)
 from app.bot.onboarding import build_onboarding_handler
 from app.config import Settings
 from app.integrations.garmin import GarminAuthError, GarminConnectionError, GarminRateLimitError
@@ -531,6 +538,7 @@ def register_handlers(application: BotApplication, settings: Settings) -> None:
     application.add_handler(CommandHandler("week", week_command, filters=allowed_filter))
     application.add_handler(CommandHandler("pause", pause_command, filters=allowed_filter))
     application.add_handler(CommandHandler("resume", resume_command, filters=allowed_filter))
+    application.add_handler(CommandHandler("ask", ask_command, filters=allowed_filter))
     application.add_handler(
         CallbackQueryHandler(pending_action_callback, pattern=r"^pa:(ok|edit|no):.+$")
     )
@@ -543,6 +551,14 @@ def register_handlers(application: BotApplication, settings: Settings) -> None:
     application.add_handler(
         CallbackQueryHandler(evening_rpe_callback, pattern=r"^rpe:(?:[1-9]|10)$")
     )
+    application.add_handler(
+        CallbackQueryHandler(photo_intent_callback, pattern=r"^ph:(meal|garmin|other)$")
+    )
+    application.add_handler(
+        CallbackQueryHandler(garmin_screenshot_confirm_callback, pattern=r"^gsc:(ok|no):.+$")
+    )
+    application.add_handler(MessageHandler(allowed_filter & filters.PHOTO, photo_handler))
+    application.add_handler(MessageHandler(allowed_filter & filters.VOICE, voice_handler))
     application.add_handler(
         MessageHandler(allowed_filter & filters.TEXT & ~filters.COMMAND, chat_text_handler)
     )
