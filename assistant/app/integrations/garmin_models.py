@@ -38,6 +38,8 @@ class DailyMetrics(BaseModel):
     resting_hr: int | None = None
     stress_avg: int | None = None
     steps: int | None = None
+    total_kcal: int | None = None
+    active_kcal: int | None = None
     vo2max: float | None = None
     source: MetricsSource = "garmin_api"
 
@@ -257,7 +259,14 @@ def normalize_daily_metrics(
     body_battery_morning = _extract_body_battery_morning(body_battery_raw, summary_raw)
     resting_hr = _extract_resting_hr(rhr_raw, summary_raw)
     stress_avg = _extract_stress_avg(stress_raw, summary_raw)
-    steps = _as_int(_as_dict(summary_raw).get("totalSteps"), min_value=0)
+    summary = _as_dict(summary_raw)
+    steps = _as_int(summary.get("totalSteps"), min_value=0)
+    active_kcal = _as_int(summary.get("activeKilocalories"), min_value=0)
+    total_kcal = _as_int(summary.get("totalKilocalories"), min_value=0)
+    if total_kcal is None:
+        bmr_kcal = _as_int(summary.get("bmrKilocalories"), min_value=0)
+        if bmr_kcal is not None and active_kcal is not None:
+            total_kcal = bmr_kcal + active_kcal
     vo2max = _extract_vo2max(max_metrics_raw)
 
     return DailyMetrics(
@@ -271,6 +280,8 @@ def normalize_daily_metrics(
         resting_hr=resting_hr,
         stress_avg=stress_avg,
         steps=steps,
+        total_kcal=total_kcal,
+        active_kcal=active_kcal,
         vo2max=vo2max,
         source=source,
     )

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from pathlib import Path
 
+from app.integrations.garmin_models import DailyMetrics
 from app.planner.models import DailyPlan
 from app.storage.agent_repo import MemoryNote
 from app.storage.measurement_repo import MEASUREMENT_LABELS_VN
@@ -45,6 +46,7 @@ def build_context_card(
     memories: list[MemoryNote],
     today: date,
     measurements: dict[str, float] | None = None,
+    today_metrics: DailyMetrics | None = None,
 ) -> str:
     """Build a compact, privacy-minimized context card for the current turn."""
     tomorrow = today + timedelta(days=1)
@@ -114,6 +116,22 @@ def build_context_card(
         lines.append(f"Checklist ({len(chk_titles)} mục): " + " | ".join(chk_titles))
         if plan.missing_garmin_data:
             lines.append("Lưu ý: thiếu dữ liệu Garmin sáng nay.")
+
+    if today_metrics is not None:
+        g_parts: list[str] = []
+        if today_metrics.steps is not None:
+            g_parts.append(f"bước chân={today_metrics.steps:,}")
+        if today_metrics.total_kcal is not None:
+            act = (
+                f" (vận động {today_metrics.active_kcal:,})"
+                if today_metrics.active_kcal is not None
+                else ""
+            )
+            g_parts.append(f"kcal tiêu thụ={today_metrics.total_kcal:,}{act}")
+        if today_metrics.stress_avg is not None:
+            g_parts.append(f"stress TB={today_metrics.stress_avg}/100")
+        if g_parts:
+            lines.append("Garmin hôm nay (real-time): " + ", ".join(g_parts) + ".")
 
     if measurements:
         meas_parts = [

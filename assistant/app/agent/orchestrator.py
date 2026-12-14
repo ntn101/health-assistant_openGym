@@ -240,11 +240,13 @@ class AgentOrchestrator:
         measurements = await get_latest_measurements(self._db_path, user_id=user_id)
 
         plan: DailyPlan | None = None
+        today_metrics = None
         if profile is not None:
             start_28d = today - timedelta(days=28)
             metrics = await list_daily_metrics(
                 self._db_path, user_id=user_id, start_date=start_28d, end_date=today
             )
+            today_metrics = next((m for m in reversed(metrics) if m.day == today), None)
             runs = await list_run_activities(
                 self._db_path, user_id=user_id, start_date=start_28d, end_date=today
             )
@@ -262,6 +264,7 @@ class AgentOrchestrator:
             memories=memories,
             today=today,
             measurements=measurements,
+            today_metrics=today_metrics,
         )
         return profile, plan, card
 

@@ -1,6 +1,9 @@
 {
   "calendarDate": "2026-12-13",
   "totalSteps": 10452,
+  "totalKilocalories": 2340,
+  "activeKilocalories": 620,
+  "bmrKilocalories": 1720,
   "restingHeartRate": 53,
   "averageStressLevel": 29,
   "bodyBatteryHighestValue": 86,

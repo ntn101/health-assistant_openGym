@@ -45,6 +45,8 @@ def test_normalize_daily_metrics_from_full_fixtures() -> None:
         resting_hr=51,
         stress_avg=27,
         steps=10452,
+        total_kcal=2340,
+        active_kcal=620,
         vo2max=49.4,
         source="garmin_api",
     )

@@ -151,21 +151,43 @@ def format_sync_summary(result: GarminSyncResult) -> str:
     bb_str = f"{today.body_battery_morning}/100" if today.body_battery_morning is not None else "—"
     rhr_val = today.resting_hr if today.resting_hr is not None else yesterday.resting_hr
     rhr_str = f"{rhr_val} bpm" if rhr_val is not None else "—"
+
+    today_steps_str = f"{today.steps:,}" if today.steps is not None else "—"
+    if today.total_kcal is not None:
+        act_part = f" (vận động {today.active_kcal:,})" if today.active_kcal is not None else ""
+        today_kcal_str = f"{today.total_kcal:,} kcal{act_part}"
+    elif today.active_kcal is not None:
+        today_kcal_str = f"vận động {today.active_kcal:,} kcal"
+    else:
+        today_kcal_str = "—"
+    today_stress_str = f"{today.stress_avg}/100" if today.stress_avg is not None else "—"
+
     steps_str = f"{yesterday.steps:,}" if yesterday.steps is not None else "—"
+    if yesterday.total_kcal is not None:
+        y_act = (
+            f" (vận động {yesterday.active_kcal:,})" if yesterday.active_kcal is not None else ""
+        )
+        y_kcal_str = f"{yesterday.total_kcal:,} kcal{y_act}"
+    else:
+        y_kcal_str = "—"
     stress_str = f"{yesterday.stress_avg}/100" if yesterday.stress_avg is not None else "—"
     vo2_val = today.vo2max if today.vo2max is not None else yesterday.vo2max
 
     lines = [
         f"<b>Đồng bộ Garmin xong</b> ({today.day.strftime('%d/%m/%Y')})",
         "",
-        "<b>Đêm qua &amp; sáng nay:</b>",
-        f"• Giấc ngủ: {sleep_str}",
+        "<b>Hôm nay (tính tới hiện tại):</b>",
+        f"• Bước chân: {today_steps_str}",
+        f"• Kcal tiêu thụ: {today_kcal_str}",
+        f"• Giấc ngủ đêm qua: {sleep_str}",
         f"• HRV: {hrv_str}",
         f"• Body Battery sáng: {bb_str}",
         f"• Nhịp tim nghỉ (RHR): {rhr_str}",
+        f"• Stress TB: {today_stress_str}",
         "",
         f"<b>Hôm qua ({yesterday.day.strftime('%d/%m')}):</b>",
         f"• Bước chân: {steps_str}",
+        f"• Kcal tiêu thụ: {y_kcal_str}",
         f"• Stress TB: {stress_str}",
     ]
     if vo2_val is not None:

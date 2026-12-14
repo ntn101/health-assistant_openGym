@@ -53,6 +53,9 @@ def _sample_result(*, with_sleep: bool = True) -> GarminSyncResult:
         hrv_status="balanced" if with_sleep else None,
         body_battery_morning=89 if with_sleep else None,
         resting_hr=51 if with_sleep else None,
+        steps=6420 if with_sleep else None,
+        total_kcal=1850 if with_sleep else None,
+        active_kcal=410 if with_sleep else None,
         vo2max=49.4 if with_sleep else None,
     )
     yesterday = DailyMetrics(
@@ -89,6 +92,8 @@ def test_format_sync_summary_full_data() -> None:
     assert "89/100" in text
     assert "51 bpm" in text
     assert "10,452" in text
+    assert "6,420" in text
+    assert "1,850 kcal (vận động 410)" in text
     assert "27/100" in text
     assert "49.4" in text
     assert "6.20 km" in text
@@ -99,7 +104,7 @@ def test_format_sync_summary_full_data() -> None:
 def test_format_sync_summary_missing_data_shows_dashes() -> None:
     text = format_sync_summary(_sample_result(with_sleep=False))
 
-    assert "Giấc ngủ: —" in text
+    assert "Giấc ngủ đêm qua: —" in text
     assert "HRV: —" in text
     assert "Body Battery sáng: —" in text
     assert "Bước chân: —" in text
