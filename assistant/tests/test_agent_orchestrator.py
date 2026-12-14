@@ -157,7 +157,10 @@ async def test_write_tool_creates_pending_action_and_only_executes_on_confirm(
                         name="create_routine",
                         args={
                             "name": "Core 20 phút",
-                            "exercises": [{"exercise_id": "ex_plank", "sets": 3, "reps": 1}],
+                            "exercises": [
+                                {"exercise": "1197", "sets": 3, "reps": 8},
+                                {"exercise": "plank", "sets": 3, "seconds": 60},
+                            ],
                         },
                     )
                 ]
@@ -169,6 +172,10 @@ async def test_write_tool_creates_pending_action_and_only_executes_on_confirm(
             "create_routine": {
                 "ok": True,
                 "routine_id": "rt_core20",
+                "exercises": [
+                    {"name": "Barbell Squat", "sets": 3, "reps": 8},
+                    {"name": "Plank", "sets": 3, "seconds": 60},
+                ],
                 "ignored_fields": ["note_extra"],
             }
         }
@@ -181,9 +188,12 @@ async def test_write_tool_creates_pending_action_and_only_executes_on_confirm(
         today=date(2026, 12, 15),
     )
 
-    # 1. Must ONLY call dry_run=True and return a pending_action
+    # 1. Must ONLY call dry_run=True and return a pending_action with real exercise names
     assert reply.pending_action is not None
     assert "Core 20 phút" in reply.text
+    assert "Barbell Squat" in reply.text
+    assert "Plank" in reply.text
+    assert "1. <b>Bài tập</b>" not in reply.text
     assert len(opengym.calls) == 1
     assert opengym.calls[0][0] == "create_routine"
     assert opengym.calls[0][1]["dry_run"] is True

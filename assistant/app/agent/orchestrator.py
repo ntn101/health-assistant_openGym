@@ -69,6 +69,65 @@ class PendingExecutionResult:
     ignored_fields: list[str]
 
 
+def _extract_preview_exercises(
+    args: dict[str, Any],
+    dry_run_result: dict[str, Any] | None,
+) -> list[dict[str, Any]]:
+    """Prefer resolved exercise objects from openGym dry_run_result, fallback to args."""
+    if isinstance(dry_run_result, dict):
+        for container in (
+            dry_run_result,
+            dry_run_result.get("routine"),
+            dry_run_result.get("workout"),
+            dry_run_result.get("preview"),
+        ):
+            if isinstance(container, dict):
+                resolved = container.get("exercises")
+                if isinstance(resolved, list) and resolved:
+                    return [item for item in resolved if isinstance(item, dict)]
+
+    raw = args.get("exercises") or args.get("add_exercises")
+    if isinstance(raw, list):
+        return [item for item in raw if isinstance(item, dict)]
+    return []
+
+
+def _format_exercise_preview_line(idx: int, ex: dict[str, Any]) -> str:
+    ex_label = (
+        ex.get("name")
+        or ex.get("exercise_name")
+        or ex.get("exercise")
+        or ex.get("exercise_id")
+        or ex.get("id")
+        or "Bài tập"
+    )
+    sets = ex.get("sets")
+    reps = ex.get("reps")
+    reps_min = ex.get("reps_min")
+    weight = ex.get("weight")
+    mins = ex.get("minutes")
+    secs = ex.get("seconds")
+
+    detail_parts: list[str] = []
+    if isinstance(sets, list):
+        detail_parts.append(f"{len(sets)} hiệp")
+    elif sets is not None:
+        detail_parts.append(f"{sets} hiệp")
+    if reps_min is not None and reps is not None:
+        detail_parts.append(f"{reps_min}–{reps} lần")
+    elif reps is not None:
+        detail_parts.append(f"{reps} lần")
+    if weight is not None:
+        detail_parts.append(f"{weight} kg")
+    if mins is not None:
+        detail_parts.append(f"{mins} phút")
+    if secs is not None:
+        detail_parts.append(f"{secs} giây")
+
+    detail = f" ({', '.join(detail_parts)})" if detail_parts else ""
+    return f"  {idx}. <b>{html.escape(str(ex_label))}</b>{detail}"
+
+
 def _format_write_preview(
     tool_name: str,
     args: dict[str, Any],
@@ -90,32 +149,25 @@ def _format_write_preview(
             lines.append(f"• Tên routine: <b>{html.escape(str(args['name']))}</b>")
         if args.get("routine_id"):
             lines.append(f"• ID: <code>{html.escape(str(args['routine_id']))}</code>")
-        exercises = args.get("exercises") or args.get("add_exercises")
-        if isinstance(exercises, list) and exercises:
+        weekdays = args.get("weekdays")
+        if isinstance(weekdays, list) and weekdays:
+            days_str = ", ".join(html.escape(str(d)) for d in weekdays)
+            lines.append(f"• Lịch tập: {days_str}")
+        exercises = _extract_preview_exercises(args, dry_run_result)
+        if exercises:
             lines.append(f"• Số bài tập: {len(exercises)} bài")
-            for idx, ex in enumerate(exercises[:8], start=1):
-                if isinstance(ex, dict):
-                    ex_label = ex.get("name") or ex.get("exercise_id") or ex.get("id") or "Bài tập"
-                    sets = ex.get("sets")
-                    reps = ex.get("reps")
-                    mins = ex.get("minutes")
-                    detail_parts: list[str] = []
-                    if sets is not None:
-                        detail_parts.append(f"{sets} hiệp")
-                    if reps is not None:
-                        detail_parts.append(f"{reps} lần")
-                    if mins is not None:
-                        detail_parts.append(f"{mins} phút")
-                    detail = f" ({', '.join(detail_parts)})" if detail_parts else ""
-                    lines.append(f"  {idx}. {html.escape(str(ex_label))}{detail}")
+            for idx, ex in enumerate(exercises[:10], start=1):
+                lines.append(_format_exercise_preview_line(idx, ex))
     elif tool_name == "log_workout":
         if args.get("name"):
             lines.append(f"• Buổi tập: <b>{html.escape(str(args['name']))}</b>")
         if args.get("date"):
             lines.append(f"• Ngày: {html.escape(str(args['date']))}")
-        exercises = args.get("exercises")
-        if isinstance(exercises, list):
+        exercises = _extract_preview_exercises(args, dry_run_result)
+        if exercises:
             lines.append(f"• Số bài: {len(exercises)} bài")
+            for idx, ex in enumerate(exercises[:10], start=1):
+                lines.append(_format_exercise_preview_line(idx, ex))
     elif tool_name == "log_bodyweight":
         weight = args.get("weight")
         unit = args.get("unit", "kg")
@@ -135,6 +187,9 @@ def _format_write_preview(
             lines.append(f"• Ghi chú: {html.escape(str(args['notes']))}")
 
     if isinstance(dry_run_result, dict):
+        problems = dry_run_result.get("problems")
+        if isinstance(problems, list) and problems:
+            lines.append("• <i>Lưu ý từ openGym: có bài tập cần kiểm tra lại tên khớp.</i>")
         ignored = dry_run_result.get("ignored_fields")
         if isinstance(ignored, list) and ignored:
             ignored_str = ", ".join(html.escape(str(f)) for f in ignored)
