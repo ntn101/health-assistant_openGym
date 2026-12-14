@@ -12,8 +12,8 @@
 - [x] Bot trả lời `/ping` chỉ cho user trong whitelist
 
 ## Phase 2 — Kết nối openGym MCP
-- [ ] `integrations/opengym_mcp.py` + test tích hợp
-- [ ] `docs/opengym-tools.json` lưu schema thật của các tool
+- [x] `integrations/opengym_mcp.py` + test tích hợp
+- [x] `docs/opengym-tools.json` lưu schema thật của các tool
 
 ## Phase 3 — Garmin
 - [ ] `integrations/garmin.py`, chuẩn hóa `DailyMetrics`, lưu SQLite, `/sync`
@@ -44,5 +44,6 @@
 
 ## Nhật ký phiên
 <!-- YYYY-MM-DD | phase | đã làm | còn dở | bước tiếp -->
+2026-12-14 | Phase 2 | Xây `OpenGymClient` (`mcp==2.3.0`, 15 hàm có type, hàm ghi mặc định `dry_run=True`), `scripts/dump_opengym_tools.py` dump 19/19 tool vào `docs/opengym-tools.json` & `docs/opengym-instructions.txt`, `app/diagnostics.py`, lệnh `/og_search`; 25/25 unit test + 1/1 integration test xanh, `ruff` & `mypy --strict` sạch, `app.diagnostics` OK | (trống) | Bắt đầu Phase 3 — Garmin
 2026-12-14 | Phase 1 | Tạo `assistant/` (uv, pyproject.toml, config, structlog, SQLite migrations v1 theo ADR-005, bot `/ping` + whitelist, Dockerfile multi-stage); 16/16 test xanh, `ruff` & `mypy --strict` sạch; chạy `docker compose up -d` (4 container Up/healthy, `/mcp/health` 0.2.0 OK) và kiểm chứng `/ping` + whitelist trên Telegram | (trống) | Bắt đầu Phase 2 — Kết nối openGym MCP
 2026-12-14 | Phase 0 | Đọc rules/skills/memory & tài liệu opengym/; cập nhật PROJECT_MEMORY.md, thêm ADR-011 (lịch tự động theo hồ sơ), cập nhật skills telegram-ux & garmin-data, tạo và duyệt Implementation Plan tổng (Phase 1→10) | Đổi tên thư mục 2 bước `openGym/` → `opengym/` trên Windows | Bắt đầu Phase 1 — Khung dự án

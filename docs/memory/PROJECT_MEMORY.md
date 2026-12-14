@@ -63,6 +63,17 @@ Luồng dữ liệu:
   `delete_routine` cần `confirm: true` + `expected_revision`; trường lạ trả về trong `ignored_fields`.
 - `log_workout`: tối đa 20 buổi/giờ, gọi trùng chỉ ghi 1 lần, hỗ trợ cardio ("20 min treadmill..."). Lưu ý (`opengym/mcp/README.md`): buổi ghi qua `log_workout` là buổi freestyle (id bắt đầu bằng `mw`), có tính vào lịch sử/1RM/PR/muscle map nhưng **không tick hoàn thành ngày tập theo lịch tuần**, không hỗ trợ superset/per-side, không sửa/xóa được qua MCP.
 - Phản hồi MCP (`opengym/mcp/src/server.js` v0.2.0): kết quả trả JSON dạng chuỗi trong `content[0].text` (không dùng `structuredContent`), lỗi trả `isError: true`.
+- SDK Python `mcp==2.3.0`: dùng `mcp.client.streamable_http.streamable_http_client(url, http_client=httpx2.AsyncClient(headers={"Authorization": "Bearer ..."}, follow_redirects=True))` (trả 2-tuple `(read_stream, write_stream)`); `CallToolResult` dùng thuộc tính snake_case (`is_error`, `structured_content`).
+- Tên tham số thật của các tool openGym quan trọng (xem đầy đủ ở `docs/opengym-tools.json`, 19/19 tool):
+  - `search_exercises`: `query, body_part, equipment, category, limit` → trả `{total, exercises: [{id, name, body_part, target, equipment, category}], more}`.
+  - `get_routine`: `routine_id`; `preview_session`: `routine_id, date`.
+  - `list_workouts`: `from, to, limit`; `get_workout`: `workout_id, date`.
+  - `muscle_balance`: `period, from, to`; `estimate_1rm`: `exercise_id, formula`; `get_bodyweight`: `from, to`.
+  - `create_routine`: `name*, exercises*, folder, note, policy, weekdays, unit, speed_unit, dry_run`.
+  - `update_routine`: `routine_id*, expected_revision, name, folder, note, exercises, add_exercises, policy, weekdays, unit, speed_unit, dry_run`.
+  - `delete_routine`: `routine_id*, confirm*, expected_revision*, dry_run`.
+  - `log_workout`: `exercises*, date, start, duration_min, name, note, unit, speed_unit, allow_duplicate, dry_run`.
+  - `log_bodyweight`: `weight*, unit, date, time, confirmed, dry_run`.
 - Quy ước bài tập đặc biệt (`opengym/mcp/src/server.js`, `opengym/docs/AI_COACH.md`):
   - Cardio trong routine dùng `minutes`, `speed`, `incline`, `speed_unit` (`kmh`/`mph`); không áp dụng lên slot đang ở chế độ distance.
   - Bài bodyweight (`bodyweight: true`): `weight` là tạ gắn thêm (0 là bình thường); bài một bên (`side: true`): `reps` là tổng 2 bên; bài dây kháng lực (`bands`) từ chối `weight`.
@@ -87,8 +98,8 @@ Luồng dữ liệu:
   Grounding with Google Search (gọi riêng, không trộn với function calling nếu model không hỗ trợ).
 ## 6. Trạng thái hiện tại
 
-- Phase hiện tại: **Phase 1 hoàn thành** — sẵn sàng bắt đầu **Phase 2 (Kết nối openGym MCP)** (xem PROGRESS.md).
-- Việc dở dang: (trống — `assistant/` đã có khung đầy đủ, 16/16 test xanh, `ruff` + `mypy --strict` sạch, 4 container `api`/`web`/`mcp`/`assistant` đang chạy `healthy`, `/mcp/health` trả `{"ok":true,"version":"0.2.0"}`, đã nghiệm thu `/ping` và whitelist trên Telegram).
+- Phase hiện tại: **Phase 2 hoàn thành** — sẵn sàng bắt đầu **Phase 3 (Garmin)** (xem PROGRESS.md).
+- Việc dở dang: (trống — đã có `OpenGymClient` 15 hàm có type theo schema thật, `docs/opengym-tools.json` 19/19 tool, `docs/opengym-instructions.txt`, `app/diagnostics.py`, `/og_search`; 25/25 unit test + 1/1 integration test pass, `ruff` + `mypy --strict` sạch, `app.diagnostics` OK).
 - Vấn đề đang chặn: (trống — host Windows chưa cài `uv`, chạy kiểm tra qua Docker stage `dev`).
 
 ## 7. Cần kiểm chứng
@@ -96,7 +107,7 @@ Luồng dữ liệu:
 - [ ] Phương thức `garminconnect` hiện tại (tên hàm có thể đổi giữa các bản) — kiểm tra README của thư viện.
 - [ ] FR165 có Training Readiness không.
 - [ ] Tên model Gemini hiện hành và giới hạn free tier.
-- [ ] Schema tham số chính xác của từng tool openGym (lấy bằng `list_tools`, lưu `docs/opengym-tools.json`).
+- [x] Schema tham số chính xác của từng tool openGym (đã lấy bằng `list_tools`, lưu `docs/opengym-tools.json` — 19/19 tool).
 
 ## 8. Lệnh hay dùng
 

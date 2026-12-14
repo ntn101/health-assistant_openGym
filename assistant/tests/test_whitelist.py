@@ -128,10 +128,10 @@ async def test_unauthorized_handler_logs_warning_and_does_not_reply() -> None:
     assert "sensitive user text" not in str(log_entry)
 
 
-def test_register_handlers_attaches_two_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
-    """register_handlers adds both the whitelisted /ping handler and unauthorized guard."""
+def test_register_handlers_attaches_phase_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """register_handlers adds /ping, /og_search, and the unauthorized guard."""
     settings = _make_settings(monkeypatch)
     app = build_application(settings)
     app.handlers.clear()
     register_handlers(app, settings)
-    assert len(app.handlers[0]) == 2
+    assert len(app.handlers[0]) == 3

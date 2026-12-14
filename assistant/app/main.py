@@ -8,6 +8,7 @@ from telegram.ext import Application
 
 from app.bot.handlers import BotApplication, register_handlers
 from app.config import Settings
+from app.integrations.opengym_mcp import OpenGymClient
 from app.logging_config import configure_logging
 from app.storage.migrations import run_migrations
 
@@ -21,6 +22,7 @@ async def _post_init(application: BotApplication) -> None:
     await application.bot.set_my_commands(
         [
             BotCommand("ping", "Kiểm tra bot đang hoạt động"),
+            BotCommand("og_search", "Tìm bài tập trong openGym"),
         ]
     )
     logger.info(
@@ -40,6 +42,10 @@ def build_application(settings: Settings) -> BotApplication:
         .build()
     )
     application.bot_data["settings"] = settings
+    application.bot_data["opengym_client"] = OpenGymClient(
+        url=settings.opengym_mcp_url,
+        token=settings.opengym_token.get_secret_value(),
+    )
     register_handlers(application, settings)
     return application
 
