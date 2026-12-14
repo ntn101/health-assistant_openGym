@@ -20,6 +20,7 @@ EXPECTED_DOMAIN_TABLES = frozenset(
         "llm_usage",
         "run_activities",
         "weekly_reviews",
+        "body_measurements",
     }
 )
 

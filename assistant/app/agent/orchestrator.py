@@ -35,6 +35,13 @@ from app.storage.agent_repo import (
     save_memory_note,
     update_pending_action_status,
 )
+from app.storage.measurement_repo import (
+    MEASUREMENT_LABELS_VN,
+    get_latest_measurements,
+    list_body_measurements,
+    normalize_measurement_values,
+    upsert_body_measurements,
+)
 from app.storage.metrics_repo import list_daily_metrics, list_run_activities
 from app.storage.profile_models import UserProfile
 from app.storage.profile_repo import get_profile
@@ -73,6 +80,7 @@ def _format_write_preview(
         "update_routine": "Cập nhật routine trong openGym",
         "log_workout": "Ghi buổi tập vào openGym",
         "log_bodyweight": "Ghi cân nặng vào openGym",
+        "log_body_measurements": "Lưu số đo cơ thể vào trợ lý",
     }
     title = tool_labels.get(tool_name, f"Thao tác {tool_name}")
     lines = [f"<b>Bản xem trước: {html.escape(title)}</b>"]
@@ -114,6 +122,17 @@ def _format_write_preview(
         lines.append(f"• Cân nặng: <b>{html.escape(str(weight))} {html.escape(str(unit))}</b>")
         if args.get("date"):
             lines.append(f"• Ngày: {html.escape(str(args['date']))}")
+    elif tool_name == "log_body_measurements":
+        raw_vals = args.get("values")
+        if isinstance(raw_vals, dict):
+            for k, v in raw_vals.items():
+                label = MEASUREMENT_LABELS_VN.get(str(k), str(k))
+                unit = "%" if str(k) == "bodyFat" else "cm"
+                lines.append(f"• {html.escape(label)}: <b>{html.escape(str(v))} {unit}</b>")
+        if args.get("date"):
+            lines.append(f"• Ngày đo: {html.escape(str(args['date']))}")
+        if args.get("notes"):
+            lines.append(f"• Ghi chú: {html.escape(str(args['notes']))}")
 
     if isinstance(dry_run_result, dict):
         ignored = dry_run_result.get("ignored_fields")
@@ -163,6 +182,7 @@ class AgentOrchestrator:
     ) -> tuple[UserProfile | None, DailyPlan | None, str]:
         profile = await get_profile(self._db_path, user_id=user_id)
         memories = await list_active_memories(self._db_path, user_id=user_id, limit=8)
+        measurements = await get_latest_measurements(self._db_path, user_id=user_id)
 
         plan: DailyPlan | None = None
         if profile is not None:
@@ -181,7 +201,13 @@ class AgentOrchestrator:
                 today=today,
             )
 
-        card = build_context_card(profile=profile, plan=plan, memories=memories, today=today)
+        card = build_context_card(
+            profile=profile,
+            plan=plan,
+            memories=memories,
+            today=today,
+            measurements=measurements,
+        )
         return profile, plan, card
 
     async def _run_read_tool(
@@ -262,6 +288,20 @@ class AgentOrchestrator:
                     }
                 except Exception as exc:
                     result = {"error": f"Không lấy được thời tiết: {exc}"}
+        elif name == "get_local_measurements":
+            records = await list_body_measurements(self._db_path, user_id=user_id, limit=10)
+            latest = await get_latest_measurements(self._db_path, user_id=user_id)
+            result = {
+                "latest": latest,
+                "history": [
+                    {
+                        "date": r.measured_date.isoformat(),
+                        "values": r.values,
+                        "notes": r.notes,
+                    }
+                    for r in records
+                ],
+            }
         elif name == "save_memory_note":
             category = str(args.get("category") or "preference")
             content = str(args.get("content") or "").strip()
@@ -460,13 +500,61 @@ class AgentOrchestrator:
             )
 
         spec = self._registry.get(record.tool)
-        if spec is None or not spec.is_opengym or not spec.is_write:
+        if spec is None or not spec.is_write:
             await update_pending_action_status(
                 self._db_path, action_id=action_id, user_id=user_id, status="failed"
             )
             return PendingExecutionResult(
                 ok=False,
                 message="Thao tác không nằm trong danh sách được phép ghi.",
+                ignored_fields=[],
+            )
+
+        if not spec.is_opengym:
+            if record.tool == "log_body_measurements":
+                raw_vals = record.args.get("values")
+                cleaned = (
+                    normalize_measurement_values(raw_vals) if isinstance(raw_vals, dict) else {}
+                )
+                if not cleaned:
+                    await update_pending_action_status(
+                        self._db_path, action_id=action_id, user_id=user_id, status="failed"
+                    )
+                    return PendingExecutionResult(
+                        ok=False,
+                        message="Không có chỉ số đo hợp lệ để lưu.",
+                        ignored_fields=[],
+                    )
+                raw_date = record.args.get("date")
+                try:
+                    measured_day = (
+                        date.fromisoformat(str(raw_date))
+                        if raw_date
+                        else datetime.now(UTC).date()
+                    )
+                except ValueError:
+                    measured_day = datetime.now(UTC).date()
+                await upsert_body_measurements(
+                    self._db_path,
+                    user_id=user_id,
+                    measured_date=measured_day,
+                    values=cleaned,
+                    notes=str(record.args["notes"]) if record.args.get("notes") else None,
+                )
+                await update_pending_action_status(
+                    self._db_path, action_id=action_id, user_id=user_id, status="confirmed"
+                )
+                return PendingExecutionResult(
+                    ok=True,
+                    message="✅ Đã lưu số đo cơ thể vào hồ sơ trợ lý!",
+                    ignored_fields=[],
+                )
+            await update_pending_action_status(
+                self._db_path, action_id=action_id, user_id=user_id, status="failed"
+            )
+            return PendingExecutionResult(
+                ok=False,
+                message="Thao tác ghi nội bộ chưa được hỗ trợ.",
                 ignored_fields=[],
             )
 

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.planner.models import DailyPlan
 from app.storage.agent_repo import MemoryNote
+from app.storage.measurement_repo import MEASUREMENT_LABELS_VN
 from app.storage.profile_models import GOAL_LABELS, UserProfile
 
 _PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "system_vi.md"
@@ -43,6 +44,7 @@ def build_context_card(
     plan: DailyPlan | None,
     memories: list[MemoryNote],
     today: date,
+    measurements: dict[str, float] | None = None,
 ) -> str:
     """Build a compact, privacy-minimized context card for the current turn."""
     tomorrow = today + timedelta(days=1)
@@ -112,6 +114,13 @@ def build_context_card(
         lines.append(f"Checklist ({len(chk_titles)} mục): " + " | ".join(chk_titles))
         if plan.missing_garmin_data:
             lines.append("Lưu ý: thiếu dữ liệu Garmin sáng nay.")
+
+    if measurements:
+        meas_parts = [
+            f"{MEASUREMENT_LABELS_VN.get(k, k)}={v}{'%' if k == 'bodyFat' else 'cm'}"
+            for k, v in list(measurements.items())[:10]
+        ]
+        lines.append("Số đo cơ thể gần nhất: " + ", ".join(meas_parts))
 
     if memories:
         mem_text = "; ".join(f"[{m.category}] {m.content}" for m in memories[:6])

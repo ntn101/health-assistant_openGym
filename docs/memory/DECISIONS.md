@@ -53,4 +53,4 @@
 - Hệ quả: khi người dùng cập nhật giờ thức/ngủ hoặc múi giờ (Phase 4), `jobs/scheduler.py` hủy và đăng ký lại các job tương ứng; `garmin_sync` cần lưu trạng thái đã có dữ liệu đêm qua hay chưa để kích hoạt tin cập nhật ngắn nếu bản tin sáng đã gửi trước đó.
 
 ## Upstream wishlist (tính năng mong openGym có)
-- (trống)
+- MCP tool `log_measurements` (ghi số đo vòng cơ thể vào openGym tương ứng với `get_measurements`, hiện chỉ có chiều đọc).

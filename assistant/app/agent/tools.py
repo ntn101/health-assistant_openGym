@@ -25,6 +25,7 @@ OPENGYM_READ_TOOLS: frozenset[str] = frozenset(
         "muscle_balance",
         "list_favourites",
         "get_bodyweight",
+        "get_measurements",
     }
 )
 
@@ -46,13 +47,20 @@ INTERNAL_READ_TOOLS: frozenset[str] = frozenset(
         "get_profile",
         "get_checklist",
         "get_weather",
+        "get_local_measurements",
     }
 )
+
+INTERNAL_WRITE_TOOLS: frozenset[str] = frozenset({"log_body_measurements"})
 
 INTERNAL_SAFE_MEMORY_TOOLS: frozenset[str] = frozenset({"save_memory_note"})
 
 ALL_ALLOWED_TOOLS: frozenset[str] = (
-    OPENGYM_READ_TOOLS | OPENGYM_WRITE_TOOLS | INTERNAL_READ_TOOLS | INTERNAL_SAFE_MEMORY_TOOLS
+    OPENGYM_READ_TOOLS
+    | OPENGYM_WRITE_TOOLS
+    | INTERNAL_READ_TOOLS
+    | INTERNAL_WRITE_TOOLS
+    | INTERNAL_SAFE_MEMORY_TOOLS
 )
 
 
@@ -178,6 +186,56 @@ def _build_internal_declarations() -> list[ToolSpec]:
             },
         ),
         (
+            "get_local_measurements",
+            "Get body circumference measurements logged via Telegram "
+            "(waist, chest, wristLeft/Right, ankleLeft/Right, thighs, calves, bodyFat, etc.).",
+            {"type": "OBJECT", "properties": {}},
+        ),
+        (
+            "log_body_measurements",
+            "Propose saving body circumference measurements (in cm, or bodyFat in %) to local "
+            "assistant storage (requires user confirmation). Use openGym keys: neck, shoulders, "
+            "chest, waist, hips, abdomen, upperArmLeft, upperArmRight, forearmLeft, forearmRight, "
+            "wristLeft, wristRight, thighLeft, thighRight, calfLeft, calfRight, ankleLeft, "
+            "ankleRight, bodyFat.",
+            {
+                "type": "OBJECT",
+                "properties": {
+                    "date": {
+                        "type": "STRING",
+                        "description": "Measurement date YYYY-MM-DD (defaults to today).",
+                    },
+                    "values": {
+                        "type": "OBJECT",
+                        "description": "Map of measurement key to numeric value (cm or %).",
+                        "properties": {
+                            "neck": {"type": "NUMBER"},
+                            "shoulders": {"type": "NUMBER"},
+                            "chest": {"type": "NUMBER"},
+                            "waist": {"type": "NUMBER"},
+                            "hips": {"type": "NUMBER"},
+                            "abdomen": {"type": "NUMBER"},
+                            "upperArmLeft": {"type": "NUMBER"},
+                            "upperArmRight": {"type": "NUMBER"},
+                            "forearmLeft": {"type": "NUMBER"},
+                            "forearmRight": {"type": "NUMBER"},
+                            "wristLeft": {"type": "NUMBER"},
+                            "wristRight": {"type": "NUMBER"},
+                            "thighLeft": {"type": "NUMBER"},
+                            "thighRight": {"type": "NUMBER"},
+                            "calfLeft": {"type": "NUMBER"},
+                            "calfRight": {"type": "NUMBER"},
+                            "ankleLeft": {"type": "NUMBER"},
+                            "ankleRight": {"type": "NUMBER"},
+                            "bodyFat": {"type": "NUMBER"},
+                        },
+                    },
+                    "notes": {"type": "STRING", "description": "Optional note."},
+                },
+                "required": ["values"],
+            },
+        ),
+        (
             "save_memory_note",
             "Save a short user preference or habit note (e.g. morning runs, dislikes burpees). "
             "Never save medical diagnoses or raw biometric numbers.",
@@ -205,7 +263,14 @@ def _build_internal_declarations() -> list[ToolSpec]:
             description=desc,
             parameters=types.Schema.model_validate(schema),
         )
-        result.append(ToolSpec(name=name, is_write=False, is_opengym=False, declaration=decl))
+        result.append(
+            ToolSpec(
+                name=name,
+                is_write=(name in INTERNAL_WRITE_TOOLS),
+                is_opengym=False,
+                declaration=decl,
+            )
+        )
     return result
 
 

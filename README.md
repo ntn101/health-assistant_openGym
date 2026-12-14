@@ -21,7 +21,7 @@ Trợ lý sức khỏe cá nhân trên **Telegram**, tích hợp **openGym** (se
    docker compose up -d --build
    ```
 3. Mở openGym web (`http://localhost:8080`), đăng nhập và tạo API Token (`ogt_...`) với quyền:
-   - `Plans: See & Change`, `Workouts: See & Change`, `Body weight: See & Change`.
+   - `Plans: See & Change`, `Workouts: See & Change`, `Body weight: See & Change`, `Measurements: See`.
    - Dán token vào `OPENGYM_TOKEN` trong `.env`, rồi chạy `docker compose up -d assistant`.
 4. Đăng nhập Garmin Connect (hỗ trợ 2FA, lưu token vào `assistant-data/garmin_tokens/`):
    ```bash

@@ -155,10 +155,26 @@ CREATE INDEX IF NOT EXISTS idx_weekly_reviews_user_week
     ON weekly_reviews (user_id, week_start);
 """
 
+MIGRATION_V4_SQL = """
+CREATE TABLE IF NOT EXISTS body_measurements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    measured_date TEXT NOT NULL,
+    measurements_json TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE (user_id, measured_date),
+    FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_body_measurements_user_date
+    ON body_measurements (user_id, measured_date);
+"""
+
 MIGRATIONS: tuple[tuple[int, str], ...] = (
     (1, MIGRATION_V1_SQL),
     (2, MIGRATION_V2_SQL),
     (3, MIGRATION_V3_SQL),
+    (4, MIGRATION_V4_SQL),
 )
 LATEST_SCHEMA_VERSION: int = MIGRATIONS[-1][0]
 
