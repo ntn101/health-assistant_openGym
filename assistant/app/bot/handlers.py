@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import html
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -21,15 +21,28 @@ from telegram.ext import (
 )
 
 from app.agent.orchestrator import AgentOrchestrator
+from app.bot.checklist_ui import (
+    checklist_command,
+    checklist_toggle_callback,
+    evening_rpe_callback,
+    morning_checkin_callback,
+    pause_command,
+    readiness_command,
+    resume_command,
+    week_command,
+)
 from app.bot.onboarding import build_onboarding_handler
 from app.config import Settings
 from app.integrations.garmin import GarminAuthError, GarminConnectionError, GarminRateLimitError
 from app.integrations.garmin_models import GarminSyncResult, RunActivity
 from app.integrations.opengym_mcp import OpenGymAuthError, OpenGymClient, OpenGymError
+from app.jobs.daily_jobs import (
+    build_checklist_keyboard,
+    format_checklist_progress,
+    generate_and_persist_today_plan,
+)
 from app.jobs.garmin_sync import GarminSyncCoordinator, SyncCooldownError
-from app.planner.default_plan import default_plan
 from app.planner.models import DailyPlan
-from app.storage.metrics_repo import list_daily_metrics, list_run_activities
 from app.storage.profile_repo import get_profile
 
 type BotApplication = Application[Any, Any, Any, Any, Any, Any]
@@ -351,7 +364,7 @@ def format_daily_plan(plan: DailyPlan) -> str:
 
 
 async def today_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Display today's deterministic plan using app/planner/default_plan (Phase 5)."""
+    """Display today's plan with interactive toggleable checklist buttons."""
     message = update.effective_message
     user = update.effective_user
     if message is None or user is None:
@@ -367,37 +380,23 @@ async def today_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         return
 
     today_local = datetime.now(profile.zone_info()).date()
-    start_28d = today_local - timedelta(days=28)
-
-    metrics_history = await list_daily_metrics(
-        settings.database_path,
-        user_id=user.id,
-        start_date=start_28d,
-        end_date=today_local,
-    )
-    runs_history = await list_run_activities(
-        settings.database_path,
-        user_id=user.id,
-        start_date=start_28d,
-        end_date=today_local,
-    )
-
-    week_plan: dict[str, Any] | None = None
     og_client: OpenGymClient | None = context.application.bot_data.get("opengym_client")
-    if og_client is not None:
-        try:
-            week_plan = await og_client.get_week_plan()
-        except Exception as exc:
-            logger.warning("today_opengym_week_plan_unavailable", error=str(exc))
-
-    plan = default_plan(
-        profile,
-        metrics_history=metrics_history,
-        runs_history=runs_history,
-        week_plan_from_opengym=week_plan,
+    generated = await generate_and_persist_today_plan(
+        db_path=settings.database_path,
+        opengym_client=og_client,
+        user_id=user.id,
         today=today_local,
     )
-    await message.reply_text(format_daily_plan(plan), parse_mode=ParseMode.HTML)
+    if generated is None:
+        return
+    plan, items = generated
+
+    body = f"{format_daily_plan(plan)}\n\n{format_checklist_progress(items)}"
+    await message.reply_text(
+        body,
+        parse_mode=ParseMode.HTML,
+        reply_markup=build_checklist_keyboard(items),
+    )
 
 
 def _pending_action_keyboard(action_id: str) -> InlineKeyboardMarkup:
@@ -527,8 +526,22 @@ def register_handlers(application: BotApplication, settings: Settings) -> None:
     application.add_handler(CommandHandler("og_search", og_search_handler, filters=allowed_filter))
     application.add_handler(CommandHandler("sync", sync_handler, filters=allowed_filter))
     application.add_handler(CommandHandler("today", today_handler, filters=allowed_filter))
+    application.add_handler(CommandHandler("checklist", checklist_command, filters=allowed_filter))
+    application.add_handler(CommandHandler("readiness", readiness_command, filters=allowed_filter))
+    application.add_handler(CommandHandler("week", week_command, filters=allowed_filter))
+    application.add_handler(CommandHandler("pause", pause_command, filters=allowed_filter))
+    application.add_handler(CommandHandler("resume", resume_command, filters=allowed_filter))
     application.add_handler(
         CallbackQueryHandler(pending_action_callback, pattern=r"^pa:(ok|edit|no):.+$")
+    )
+    application.add_handler(CallbackQueryHandler(checklist_toggle_callback, pattern=r"^chk:\d+$"))
+    application.add_handler(
+        CallbackQueryHandler(
+            morning_checkin_callback, pattern=r"^ci:(fresh|normal|tired|sore|sick)$"
+        )
+    )
+    application.add_handler(
+        CallbackQueryHandler(evening_rpe_callback, pattern=r"^rpe:(?:[1-9]|10)$")
     )
     application.add_handler(
         MessageHandler(allowed_filter & filters.TEXT & ~filters.COMMAND, chat_text_handler)

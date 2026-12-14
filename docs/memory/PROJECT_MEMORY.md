@@ -103,8 +103,8 @@ Luồng dữ liệu:
   Grounding with Google Search (gọi riêng, không trộn với function calling nếu model không hỗ trợ).
 ## 6. Trạng thái hiện tại
 
-- Phase hiện tại: **Phase 6 (Agent Gemini) hoàn thành** — sẵn sàng bắt đầu **Phase 7 (Checklist và tin tự động)** (xem PROGRESS.md).
-- Việc dở dang: (trống — đã có `agent_repo.py`, `system_vi.md` v1.0, `context_card.py`, `client.py`, `tools.py`, `validators.py`, `orchestrator.py`, chat & xác nhận ADR-004 trên Telegram; model đã kiểm chứng `gemini-3.5-flash-lite` / `gemini-3.8-flash`; 138/138 unit test xanh, `ruff` & `mypy --strict` sạch; người dùng nghiệm thu OK).
+- Phase hiện tại: **Phase 7 (Checklist và tin tự động) hoàn thành** — tiến hành liên tục **Phase 8, 9, 10** (xem PROGRESS.md).
+- Việc dở dang: Phase 8 (Đa năng với Gemini), Phase 9 (Tổng kết tuần & điều chỉnh routine), Phase 10 (Ổn định & triển khai).
 - Vấn đề đang chặn: (trống — host Windows chưa cài `uv`, chạy kiểm tra qua Docker stage `dev`).
 
 ## 7. Cần kiểm chứng

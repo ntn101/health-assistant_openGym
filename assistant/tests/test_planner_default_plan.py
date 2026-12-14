@@ -123,8 +123,13 @@ class _FakeMessage:
     def __init__(self) -> None:
         self.replies: list[str] = []
 
-    async def reply_text(self, text: str, parse_mode: str | None = None) -> None:
-        del parse_mode
+    async def reply_text(
+        self,
+        text: str,
+        parse_mode: str | None = None,
+        reply_markup: Any = None,
+    ) -> None:
+        del parse_mode, reply_markup
         self.replies.append(text)
 
 

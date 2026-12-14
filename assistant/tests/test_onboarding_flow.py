@@ -60,8 +60,16 @@ class _FakeJobQueue:
     def get_jobs_by_name(self, name: str) -> list[_FakeJob]:
         return [job for job in self.jobs if job.name == name and not job.removed]
 
-    def run_daily(self, callback: Any, *, time: time, data: Any, name: str) -> _FakeJob:
-        del callback
+    def run_daily(
+        self,
+        callback: Any,
+        *,
+        time: time,
+        data: Any,
+        name: str,
+        days: Any = None,
+    ) -> _FakeJob:
+        del callback, days
         job = _FakeJob(name=name, run_time=time, data=data)
         self.jobs.append(job)
         return job

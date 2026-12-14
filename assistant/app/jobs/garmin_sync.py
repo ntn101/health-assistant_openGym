@@ -172,7 +172,15 @@ async def scheduled_garmin_sync_job(context: ContextTypes.DEFAULT_TYPE) -> None:
         )
         return
 
-    if not result.has_overnight_sleep and data.attempt < GARMIN_MAX_ATTEMPTS:
+    if result.has_overnight_sleep:
+        from app.jobs.daily_jobs import send_sleep_sync_followup
+
+        await send_sleep_sync_followup(
+            context,
+            user_id=data.user_id,
+            today_local=result.today_metrics.day,
+        )
+    elif data.attempt < GARMIN_MAX_ATTEMPTS:
         job_queue = context.job_queue
         if job_queue is not None:
             next_attempt = data.attempt + 1
