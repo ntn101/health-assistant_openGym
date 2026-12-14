@@ -45,6 +45,8 @@ def test_context_card_contains_key_facts_and_no_secrets() -> None:
     ]
 
     card = build_context_card(profile=profile, plan=plan, memories=memories, today=today)
+    assert "Hôm nay là Thứ Ba, 15/12/2026" in card
+    assert "Ngày mai là Thứ Tư, 16/12/2026" in card
     assert "10K sub 50" in card
     assert "dumbbell" in card
     assert "đau nhẹ gối phải" in card

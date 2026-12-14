@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from app.planner.models import DailyPlan
@@ -10,6 +10,26 @@ from app.storage.agent_repo import MemoryNote
 from app.storage.profile_models import GOAL_LABELS, UserProfile
 
 _PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "system_vi.md"
+
+_WEEKDAY_FULL_VN: dict[int, str] = {
+    1: "Thứ Hai",
+    2: "Thứ Ba",
+    3: "Thứ Tư",
+    4: "Thứ Năm",
+    5: "Thứ Sáu",
+    6: "Thứ Bảy",
+    7: "Chủ Nhật",
+}
+
+_WEEKDAY_SHORT_VN: dict[int, str] = {
+    1: "T2",
+    2: "T3",
+    3: "T4",
+    4: "T5",
+    5: "T6",
+    6: "T7",
+    7: "CN",
+}
 
 
 def load_system_prompt() -> str:
@@ -25,7 +45,20 @@ def build_context_card(
     today: date,
 ) -> str:
     """Build a compact, privacy-minimized context card for the current turn."""
-    lines = [f"[CONTEXT CARD — {today.isoformat()}]"]
+    tomorrow = today + timedelta(days=1)
+    today_vn = _WEEKDAY_FULL_VN[today.isoweekday()]
+    tomorrow_vn = _WEEKDAY_FULL_VN[tomorrow.isoweekday()]
+    calendar_7d = " | ".join(
+        f"{_WEEKDAY_SHORT_VN[(today + timedelta(days=i)).isoweekday()]} "
+        f"{(today + timedelta(days=i)).strftime('%d/%m')}"
+        for i in range(7)
+    )
+    lines = [
+        f"[CONTEXT CARD — {today_vn}, {today.strftime('%d/%m/%Y')} ({today.isoformat()})]",
+        f"Ngày hiện tại: Hôm nay là {today_vn}, {today.strftime('%d/%m/%Y')} · "
+        f"Ngày mai là {tomorrow_vn}, {tomorrow.strftime('%d/%m/%Y')}.",
+        f"Lịch 7 ngày (không tự tính lại thứ): {calendar_7d}.",
+    ]
 
     if profile is None:
         lines.append("Hồ sơ: chưa thiết lập (nhắc người dùng gõ /start nếu cần).")
