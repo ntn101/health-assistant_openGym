@@ -139,9 +139,26 @@ CREATE INDEX IF NOT EXISTS idx_run_activities_user_date
     ON run_activities (user_id, activity_date);
 """
 
+MIGRATION_V3_SQL = """
+CREATE TABLE IF NOT EXISTS weekly_reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    week_start TEXT NOT NULL,
+    week_end TEXT NOT NULL,
+    report_text TEXT NOT NULL,
+    metrics_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (user_id, week_start),
+    FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_weekly_reviews_user_week
+    ON weekly_reviews (user_id, week_start);
+"""
+
 MIGRATIONS: tuple[tuple[int, str], ...] = (
     (1, MIGRATION_V1_SQL),
     (2, MIGRATION_V2_SQL),
+    (3, MIGRATION_V3_SQL),
 )
 LATEST_SCHEMA_VERSION: int = MIGRATIONS[-1][0]
 

@@ -37,13 +37,14 @@
 - [x] Ảnh bữa ăn, tin nhắn thoại, ảnh Garmin, hỏi đáp có Google Search
 
 ## Phase 9 — Tổng kết tuần và điều chỉnh routine openGym
-- [ ] Review tuần, đề xuất `update_routine`, người dùng xác nhận
+- [x] Review tuần, đề xuất `update_routine`, người dùng xác nhận
 
 ## Phase 10 — Ổn định và triển khai
 - [ ] Retry/backoff, giới hạn chi phí, backup, healthcheck, README vận hành
 
 ## Nhật ký phiên
 <!-- YYYY-MM-DD | phase | đã làm | còn dở | bước tiếp -->
+2026-12-14 | Phase 9 | Thêm Migration v3 (`weekly_reviews`), `agent/weekly_review.py` (`WeeklyReviewService` dùng `GEMINI_MODEL_SMART`, tổng hợp 7 ngày Garmin + openGym `get_bodyweight`/`muscle_balance` + checklist, `validate_weekly_review_draft` chặn vượt khung planner & bắt buộc `expected_revision`, 1 vòng sửa + fallback, tạo `pending_action` ADR-004 cho từng đề xuất routine), gắn vào `weekly_review_job` & lệnh `/review`; 154/154 unit test xanh, `ruff` & `mypy --strict` sạch | (trống) | Bắt đầu Phase 10 — Ổn định và triển khai
 2026-12-14 | Phase 8 | Xây `integrations/weather.py` (Open-Meteo + cảnh báo mưa/nóng trong bản tin sáng & tool `get_weather`), `storage/meal_repo.py` (`MealEstimate`, `meals`, tổng hợp check-in tối), `agent/multimodal.py` (ảnh bữa ăn, ảnh Garmin `source="screenshot"`, voice `.oga`, Google Search grounding), `bot/multimodal_handlers.py` (photo/voice/`/ask`); 152/152 unit test xanh, `ruff` & `mypy --strict` sạch | (trống) | Bắt đầu Phase 9 — Tổng kết tuần & điều chỉnh routine openGym
 2026-12-14 | Phase 7 | Xây `plan_repo.py` (`daily_plans`, `checklist_items`, `paused`), `daily_jobs.py` (bản tin sáng `wake+30p`, check-in tối `sleep-90p`, tổng kết tuần, sleep follow-up, chặn giờ ngủ), cập nhật `scheduler.py` đăng ký đủ 4 job ADR-011, `checklist_ui.py` (nút checklist sửa tại chỗ, check-in sáng, RPE tối đề xuất `log_workout` ADR-004, `/checklist`, `/readiness`, `/week`, `/pause`, `/resume`), nâng cấp `/today`; 147/147 unit test xanh, `ruff` & `mypy --strict` sạch; người dùng nghiệm thu OK | (trống) | Bắt đầu Phase 8 — Đa năng với Gemini
 2026-12-14 | Phase 6 | Xây `agent_repo.py` (`llm_usage`, `pending_actions`, `memories`), `prompts/system_vi.md` (v1.0), `context_card.py`, `client.py` (`google-genai` async + retry + cap), `tools.py` (allowlist openGym + nội bộ), `validators.py` (`DailyPlanDraft` + kiểm duyệt an toàn), `orchestrator.py` (vòng 6 tool, ADR-004 Lưu/Sửa/Bỏ, 1 vòng sửa JSON + fallback), kiểm chứng model thật (`gemini-3.5-flash-lite`, `gemini-3.8-flash`), gắn chat handler + callback vào Telegram; 138/138 unit test xanh, `ruff` & `mypy --strict` sạch; người dùng nghiệm thu Phase 6 OK | (trống) | Bắt đầu Phase 7 — Checklist và tin tự động

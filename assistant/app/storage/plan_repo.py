@@ -226,3 +226,68 @@ async def get_checklist_completion_stats(
             if row is None:
                 return 0, 0
             return int(row["done_cnt"] or 0), int(row["total_cnt"] or 0)
+
+
+async def save_weekly_review(
+    db_path: Path,
+    *,
+    user_id: int,
+    week_start: date,
+    week_end: date,
+    report_text: str,
+    metrics_json: str,
+) -> None:
+    """Persist a generated weekly review report into SQLite `weekly_reviews`."""
+    await ensure_user(db_path, user_id=user_id)
+    now_iso = datetime.now(UTC).isoformat()
+    async with open_db(db_path) as conn:
+        await conn.execute(
+            """
+            INSERT INTO weekly_reviews (
+                user_id, week_start, week_end, report_text, metrics_json, created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, week_start) DO UPDATE SET
+                week_end = excluded.week_end,
+                report_text = excluded.report_text,
+                metrics_json = excluded.metrics_json,
+                created_at = excluded.created_at;
+            """,
+            (
+                user_id,
+                week_start.isoformat(),
+                week_end.isoformat(),
+                report_text,
+                metrics_json,
+                now_iso,
+            ),
+        )
+        await conn.commit()
+
+
+async def get_latest_weekly_review(
+    db_path: Path,
+    *,
+    user_id: int,
+) -> dict[str, str] | None:
+    """Fetch the most recent weekly review report for user_id."""
+    async with open_db(db_path) as conn:
+        async with conn.execute(
+            """
+            SELECT week_start, week_end, report_text, created_at
+            FROM weekly_reviews
+            WHERE user_id = ?
+            ORDER BY week_start DESC
+            LIMIT 1;
+            """,
+            (user_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+            if row is None:
+                return None
+            return {
+                "week_start": str(row["week_start"]),
+                "week_end": str(row["week_end"]),
+                "report_text": str(row["report_text"]),
+                "created_at": str(row["created_at"]),
+            }

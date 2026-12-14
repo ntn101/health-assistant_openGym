@@ -9,6 +9,7 @@ from telegram.ext import Application
 from app.agent.client import GeminiClient
 from app.agent.multimodal import GeminiMultimodalService
 from app.agent.orchestrator import AgentOrchestrator
+from app.agent.weekly_review import WeeklyReviewService
 from app.bot.handlers import BotApplication, register_handlers
 from app.config import Settings
 from app.integrations.garmin import GarminClient
@@ -34,6 +35,7 @@ async def _post_init(application: BotApplication) -> None:
             BotCommand("checklist", "Checklist hôm nay có nút đánh dấu"),
             BotCommand("readiness", "Điểm sẵn sàng & check-in sáng"),
             BotCommand("week", "Kế hoạch 7 ngày (chạy + sức mạnh)"),
+            BotCommand("review", "Chạy tổng kết tuần & đề xuất điều chỉnh ngay"),
             BotCommand("ask", "Hỏi đáp kiến thức có nguồn Google Search"),
             BotCommand("sync", "Đồng bộ dữ liệu Garmin ngay"),
             BotCommand("profile", "Xem hoặc sửa hồ sơ cá nhân"),
@@ -81,6 +83,12 @@ def build_application(settings: Settings) -> BotApplication:
     application.bot_data["multimodal_service"] = GeminiMultimodalService(
         gemini_client=gemini_client,
         model_fast=settings.gemini_model_fast,
+    )
+    application.bot_data["weekly_review_service"] = WeeklyReviewService(
+        gemini_client=gemini_client,
+        opengym_client=opengym_client,
+        db_path=settings.database_path,
+        model_smart=settings.gemini_model_smart,
     )
     application.bot_data["agent_orchestrator"] = AgentOrchestrator(
         gemini_client=gemini_client,

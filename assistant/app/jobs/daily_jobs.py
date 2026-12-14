@@ -417,7 +417,7 @@ async def evening_checkin_job(context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def weekly_review_job(context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Scheduled weekly review summary (default Sunday 20:00, ADR-011)."""
+    """Scheduled weekly review summary using WeeklyReviewService (default Sunday 20:00, ADR-011)."""
     job = context.job
     if job is None or not isinstance(job.data, UserJobData):
         return
@@ -433,6 +433,33 @@ async def weekly_review_job(context: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     today_local = datetime.now(tz).date()
+    review_service = context.application.bot_data.get("weekly_review_service")
+    if review_service is not None:
+        result = await review_service.generate_review(user_id=user_id, today=today_local)
+        if result is not None:
+            await context.bot.send_message(
+                chat_id=user_id,
+                text=result.report_html,
+                parse_mode=ParseMode.HTML,
+            )
+            for proposal in result.pending_proposals:
+                kb = InlineKeyboardMarkup(
+                    [
+                        [
+                            InlineKeyboardButton("✅ Lưu", callback_data=f"pa:ok:{proposal.id}"),
+                            InlineKeyboardButton("✏️ Sửa", callback_data=f"pa:edit:{proposal.id}"),
+                            InlineKeyboardButton("❌ Bỏ", callback_data=f"pa:no:{proposal.id}"),
+                        ]
+                    ]
+                )
+                await context.bot.send_message(
+                    chat_id=user_id,
+                    text=proposal.preview_text,
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=kb,
+                )
+            return
+
     start_7d = today_local - timedelta(days=6)
     metrics = await list_daily_metrics(
         settings.database_path, user_id=user_id, start_date=start_7d, end_date=today_local

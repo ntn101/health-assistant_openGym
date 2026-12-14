@@ -21,6 +21,7 @@ from telegram.ext import (
 )
 
 from app.agent.orchestrator import AgentOrchestrator
+from app.agent.weekly_review import WeeklyReviewService
 from app.bot.checklist_ui import (
     checklist_command,
     checklist_toggle_callback,
@@ -511,6 +512,48 @@ async def pending_action_callback(update: Update, context: ContextTypes.DEFAULT_
         await _send_html_safe(query.message, response_text)
 
 
+async def review_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handle /review: run weekly review on demand with smart model + ADR-004 proposals."""
+    message = update.effective_message
+    user = update.effective_user
+    if message is None or user is None:
+        return
+
+    settings: Settings = context.application.bot_data["settings"]
+    profile = await get_profile(settings.database_path, user_id=user.id)
+    if profile is None:
+        await message.reply_text("Bạn chưa có hồ sơ. Gõ /start để thiết lập trước nhé!")
+        return
+
+    review_service: WeeklyReviewService | None = context.application.bot_data.get(
+        "weekly_review_service"
+    )
+    if review_service is None:
+        await message.reply_text("Dịch vụ tổng kết tuần chưa sẵn sàng lúc này.")
+        return
+
+    chat = update.effective_chat
+    if chat is not None:
+        try:
+            await context.bot.send_chat_action(chat_id=chat.id, action=ChatAction.TYPING)
+        except Exception:
+            pass
+
+    today_local = datetime.now(profile.zone_info()).date()
+    result = await review_service.generate_review(user_id=user.id, today=today_local)
+    if result is None:
+        await message.reply_text("Chưa đủ dữ liệu để tạo tổng kết tuần.")
+        return
+
+    await _send_html_safe(message, result.report_html)
+    for proposal in result.pending_proposals:
+        await _send_html_safe(
+            message,
+            proposal.preview_text,
+            reply_markup=_pending_action_keyboard(proposal.id),
+        )
+
+
 async def unauthorized_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Ignore messages from non-whitelisted users and log a WARNING."""
     del context
@@ -539,6 +582,7 @@ def register_handlers(application: BotApplication, settings: Settings) -> None:
     application.add_handler(CommandHandler("pause", pause_command, filters=allowed_filter))
     application.add_handler(CommandHandler("resume", resume_command, filters=allowed_filter))
     application.add_handler(CommandHandler("ask", ask_command, filters=allowed_filter))
+    application.add_handler(CommandHandler("review", review_command, filters=allowed_filter))
     application.add_handler(
         CallbackQueryHandler(pending_action_callback, pattern=r"^pa:(ok|edit|no):.+$")
     )
