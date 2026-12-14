@@ -1,0 +1,3 @@
+[submodule "opengym"]
+	path = opengym
+	url = https://github.com/DuarteSantos8/openGym.git

@@ -4,8 +4,10 @@ assistant-data/
 backups/
 docs/memory/USER_PROFILE.local.md
 
-# openGym: clone upstream riêng vào opengym/, không commit mã nguồn/dữ liệu/media bản quyền vào repo này
-opengym/
+# openGym là git submodule trỏ tới DuarteSantos8/openGym; không bao giờ commit bí mật/dữ liệu local
+opengym/.env
+opengym/data/
+opengym/coach-auth/
 
 __pycache__/
 .venv/

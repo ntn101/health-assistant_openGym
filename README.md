@@ -27,9 +27,8 @@ health-assistant_openGym/
 
 ## Chạy nhanh (Quick Start)
 ```bash
-git clone https://github.com/<your-username>/health-assistant_openGym.git
+git clone --recurse-submodules https://github.com/ntn101/health-assistant_openGym.git
 cd health-assistant_openGym
-git clone https://github.com/DuarteSantos8/openGym.git opengym
 cp .env.example .env
 # Điền .env và tạo opengym/.env (MCP=on), xem chi tiết tại docs/DEPLOY_GUIDE.md
 docker compose up -d --build

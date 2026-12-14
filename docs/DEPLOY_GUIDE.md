@@ -19,9 +19,8 @@ Tài liệu hướng dẫn dựng mới hoàn chỉnh **Health Assistant** (Tele
 Repo này **không** chứa mã nguồn/media của openGym (tuân thủ ADR-001 & bản quyền Gym visual). Bạn clone repo chính rồi clone thêm `opengym` vào thư mục con `opengym/`:
 
 ```bash
-git clone https://github.com/<your-username>/health-assistant_openGym.git
+git clone --recurse-submodules https://github.com/ntn101/health-assistant_openGym.git
 cd health-assistant_openGym
-git clone https://github.com/DuarteSantos8/openGym.git opengym
 ```
 
 ---
