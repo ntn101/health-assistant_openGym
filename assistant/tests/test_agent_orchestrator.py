@@ -348,9 +348,10 @@ async def test_dry_run_problems_feed_back_to_gemini_and_never_falsely_confirm(
                             }
                         ],
                     },
-                    # 2nd dry_run succeeds with exact id "1197"
+                    # 2nd dry_run succeeds (real openGym returns saved=False on dry_run)
                     {
-                        "ok": True,
+                        "dry_run": True,
+                        "saved": False,
                         "exercises": [{"name": "Barbell Squat", "sets": 3, "reps": 10}],
                     },
                     # Real write returns problems -> must NOT falsely confirm!

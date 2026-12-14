@@ -128,7 +128,11 @@ def _format_exercise_preview_line(idx: int, ex: dict[str, Any]) -> str:
     return f"  {idx}. <b>{html.escape(str(ex_label))}</b>{detail}"
 
 
-def _extract_write_problems(result: dict[str, Any] | None) -> list[str]:
+def _extract_write_problems(
+    result: dict[str, Any] | None,
+    *,
+    is_dry_run: bool = False,
+) -> list[str]:
     """Return human-readable problem lines when openGym rejects a write without raising."""
     if not isinstance(result, dict):
         return []
@@ -137,16 +141,29 @@ def _extract_write_problems(result: dict[str, Any] | None) -> list[str]:
         lines: list[str] = []
         for item in problems[:6]:
             if isinstance(item, dict):
-                ex = item.get("exercise") or item.get("input") or item.get("name") or "?"
+                ex = (
+                    item.get("exercise")
+                    or item.get("input")
+                    or item.get("query")
+                    or item.get("name")
+                    or "?"
+                )
                 reason = (
-                    item.get("reason") or item.get("error") or item.get("message") or "chưa khớp"
+                    item.get("reason")
+                    or item.get("error")
+                    or item.get("message")
+                    or "chưa khớp"
                 )
                 lines.append(f"{ex}: {reason}")
             else:
                 lines.append(str(item))
         return lines
-    if result.get("saved") is False or result.get("ok") is False:
-        err = result.get("error") or result.get("message") or "openGym từ chối lưu."
+    if result.get("ok") is False or result.get("error"):
+        err = result.get("error") or result.get("message") or "openGym từ chối thao tác."
+        return [str(err)]
+    # On dry_run=True, openGym legitimately returns saved=False when preview succeeds.
+    if not is_dry_run and result.get("saved") is False:
+        err = result.get("error") or result.get("message") or "openGym chưa lưu được dữ liệu."
         return [str(err)]
     return []
 
@@ -497,7 +514,7 @@ class AgentOrchestrator:
                             )
                             continue
 
-                        problems = _extract_write_problems(dry_result)
+                        problems = _extract_write_problems(dry_result, is_dry_run=True)
                         if problems:
                             logger.info(
                                 "agent_write_dry_run_has_problems",
@@ -682,7 +699,7 @@ class AgentOrchestrator:
                 ignored_fields=[],
             )
 
-        problems = _extract_write_problems(result)
+        problems = _extract_write_problems(result, is_dry_run=False)
         if problems:
             await update_pending_action_status(
                 self._db_path, action_id=action_id, user_id=user_id, status="failed"
