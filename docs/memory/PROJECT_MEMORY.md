@@ -87,9 +87,9 @@ Luồng dữ liệu:
   Grounding with Google Search (gọi riêng, không trộn với function calling nếu model không hỗ trợ).
 ## 6. Trạng thái hiện tại
 
-- Phase hiện tại: **Phase 0 hoàn thành** — sẵn sàng bắt đầu **Phase 1 (Khung dự án)** (xem PROGRESS.md)
-- Việc dở dang: Người dùng chạy lệnh đổi tên thư mục 2 bước thành `opengym/` (chữ thường) trên Windows; trước Phase 2 kiểm tra `COMPOSE_PROFILES=mcp` trong `.env` gốc, `MCP=on` trong `opengym/.env`, và `/mcp/health` trả OK.
-- Vấn đề đang chặn: (trống — `.env` đã có Telegram bot token, user id, Gemini API key, token `ogt_`; Garmin sẽ điền trước Phase 3)
+- Phase hiện tại: **Phase 1 hoàn thành** — sẵn sàng bắt đầu **Phase 2 (Kết nối openGym MCP)** (xem PROGRESS.md).
+- Việc dở dang: (trống — `assistant/` đã có khung đầy đủ, 16/16 test xanh, `ruff` + `mypy --strict` sạch, 4 container `api`/`web`/`mcp`/`assistant` đang chạy `healthy`, `/mcp/health` trả `{"ok":true,"version":"0.2.0"}`, đã nghiệm thu `/ping` và whitelist trên Telegram).
+- Vấn đề đang chặn: (trống — host Windows chưa cài `uv`, chạy kiểm tra qua Docker stage `dev`).
 
 ## 7. Cần kiểm chứng
 

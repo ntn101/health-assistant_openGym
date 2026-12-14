@@ -8,8 +8,8 @@
 - [x] Tạo Implementation Plan artifact, được người dùng duyệt
 
 ## Phase 1 — Khung dự án
-- [ ] `assistant/` với uv, ruff, mypy, pytest; Dockerfile; compose gốc include openGym
-- [ ] Bot trả lời `/ping` chỉ cho user trong whitelist
+- [x] `assistant/` với uv, ruff, mypy, pytest; Dockerfile; compose gốc include openGym
+- [x] Bot trả lời `/ping` chỉ cho user trong whitelist
 
 ## Phase 2 — Kết nối openGym MCP
 - [ ] `integrations/opengym_mcp.py` + test tích hợp
@@ -44,4 +44,5 @@
 
 ## Nhật ký phiên
 <!-- YYYY-MM-DD | phase | đã làm | còn dở | bước tiếp -->
+2026-12-14 | Phase 1 | Tạo `assistant/` (uv, pyproject.toml, config, structlog, SQLite migrations v1 theo ADR-005, bot `/ping` + whitelist, Dockerfile multi-stage); 16/16 test xanh, `ruff` & `mypy --strict` sạch; chạy `docker compose up -d` (4 container Up/healthy, `/mcp/health` 0.2.0 OK) và kiểm chứng `/ping` + whitelist trên Telegram | (trống) | Bắt đầu Phase 2 — Kết nối openGym MCP
 2026-12-14 | Phase 0 | Đọc rules/skills/memory & tài liệu opengym/; cập nhật PROJECT_MEMORY.md, thêm ADR-011 (lịch tự động theo hồ sơ), cập nhật skills telegram-ux & garmin-data, tạo và duyệt Implementation Plan tổng (Phase 1→10) | Đổi tên thư mục 2 bước `openGym/` → `opengym/` trên Windows | Bắt đầu Phase 1 — Khung dự án

@@ -1,0 +1,57 @@
+"""Application entrypoint for the Health Assistant Telegram bot."""
+
+from __future__ import annotations
+
+import structlog
+from telegram import BotCommand
+from telegram.ext import Application
+
+from app.bot.handlers import BotApplication, register_handlers
+from app.config import Settings
+from app.logging_config import configure_logging
+from app.storage.migrations import run_migrations
+
+logger = structlog.get_logger(__name__)
+
+
+async def _post_init(application: BotApplication) -> None:
+    """Initialize SQLite schema and register bot commands on startup."""
+    settings: Settings = application.bot_data["settings"]
+    schema_version = await run_migrations(settings.database_path)
+    await application.bot.set_my_commands(
+        [
+            BotCommand("ping", "Kiểm tra bot đang hoạt động"),
+        ]
+    )
+    logger.info(
+        "assistant_initialized",
+        schema_version=schema_version,
+        timezone=settings.default_timezone,
+        allowed_users_count=len(settings.telegram_allowed_user_ids),
+    )
+
+
+def build_application(settings: Settings) -> BotApplication:
+    """Build and configure the python-telegram-bot Application instance."""
+    application: BotApplication = (
+        Application.builder()
+        .token(settings.telegram_bot_token.get_secret_value())
+        .post_init(_post_init)
+        .build()
+    )
+    application.bot_data["settings"] = settings
+    register_handlers(application, settings)
+    return application
+
+
+def main() -> None:
+    """Load settings, configure logging, and run Telegram long polling."""
+    settings = Settings()  # type: ignore[call-arg]
+    configure_logging(settings.log_level)
+    logger.info("assistant_starting", log_level=settings.log_level)
+    application = build_application(settings)
+    application.run_polling(drop_pending_updates=True)
+
+
+if __name__ == "__main__":
+    main()

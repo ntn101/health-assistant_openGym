@@ -1,0 +1,54 @@
+[project]
+name = "health-assistant"
+version = "0.1.0"
+description = "Personal Telegram health assistant integrating openGym MCP, Garmin Connect, and Gemini API."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "aiosqlite>=0.20.0",
+    "garminconnect>=0.2.25",
+    "google-genai>=1.0.0",
+    "httpx>=0.28.0",
+    "mcp>=1.2.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "python-telegram-bot[job-queue]>=21.10",
+    "structlog>=24.4.0",
+    "tenacity>=9.0.0",
+    "tzdata>=2024.2",
+]
+
+[dependency-groups]
+dev = [
+    "freezegun>=1.5.1",
+    "mypy>=1.14.0",
+    "pytest>=8.3.4",
+    "pytest-asyncio>=0.25.0",
+    "pytest-cov>=6.0.0",
+    "respx>=0.22.0",
+    "ruff>=0.9.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+module = ["garminconnect.*", "tzdata.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = [
+    "integration: marks tests requiring external services or live credentials",
+]
