@@ -1,0 +1,26 @@
+# Compose gốc: chạy openGym (nguyên bản, kèm MCP) + service assistant.
+# Yêu cầu Docker Compose >= 2.24 (`include` với `env_file`).
+# - .env gốc cần: COMPOSE_PROFILES=mcp   (Compose đọc profile từ .env của project gốc)
+# - opengym/.env cần: MCP=on             (container api của openGym đọc)
+# Chạy từ thư mục gốc: docker compose up -d --build
+
+include:
+  - path: ./opengym/docker-compose.yml
+    env_file: ./opengym/.env
+
+services:
+  assistant:
+    build:
+      context: ./assistant
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./assistant-data:/data
+    depends_on:
+      mcp:
+        condition: service_started
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

@@ -1,0 +1,46 @@
+# PROGRESS — Tiến độ theo phase
+
+> Agent đánh dấu `[x]` khi tiêu chí nghiệm thu đạt (test xanh, chạy thử được), KHÔNG đánh dấu khi mới viết code.
+> Mỗi phiên làm việc thêm 1 dòng vào "Nhật ký phiên" (mới nhất ở trên).
+
+## Phase 0 — Khởi động và lập kế hoạch
+- [ ] Đọc memory, rules, skills; đọc `opengym/CLAUDE.md`, `opengym/mcp/README.md`, `opengym/docs/MCP_REMOTE.md`
+- [ ] Tạo Implementation Plan artifact, được người dùng duyệt
+
+## Phase 1 — Khung dự án
+- [ ] `assistant/` với uv, ruff, mypy, pytest; Dockerfile; compose gốc include openGym
+- [ ] Bot trả lời `/ping` chỉ cho user trong whitelist
+
+## Phase 2 — Kết nối openGym MCP
+- [ ] `integrations/opengym_mcp.py` + test tích hợp
+- [ ] `docs/opengym-tools.json` lưu schema thật của các tool
+
+## Phase 3 — Garmin
+- [ ] `integrations/garmin.py`, chuẩn hóa `DailyMetrics`, lưu SQLite, `/sync`
+- [ ] Phương án dự phòng: đọc ảnh chụp màn hình
+
+## Phase 4 — Hồ sơ người dùng (onboarding)
+- [ ] `/start` hỏi lần lượt: chỉ số cơ thể, mục tiêu, sở thích, thiết bị, lịch làm việc, giờ ngủ
+- [ ] `/profile`, `/goal`, `/schedule` để sửa
+
+## Phase 5 — Planner (hàm thuần)
+- [ ] readiness, running, strength, schedule, checklist + pytest ≥ 90% coverage cho `planner/`
+
+## Phase 6 — Agent Gemini
+- [ ] Client, system prompt, tool registry (openGym + nội bộ), structured output, validator, 1 vòng sửa
+- [ ] Xác nhận trước khi ghi (ADR-004)
+
+## Phase 7 — Checklist và lịch tự động
+- [ ] Bản tin 06:00, check-in 21:00, tổng kết CN 20:00; nút bấm checklist
+
+## Phase 8 — Đa năng với Gemini
+- [ ] Ảnh bữa ăn, tin nhắn thoại, ảnh Garmin, hỏi đáp có Google Search
+
+## Phase 9 — Tổng kết tuần và điều chỉnh routine openGym
+- [ ] Review tuần, đề xuất `update_routine`, người dùng xác nhận
+
+## Phase 10 — Ổn định và triển khai
+- [ ] Retry/backoff, giới hạn chi phí, backup, healthcheck, README vận hành
+
+## Nhật ký phiên
+<!-- YYYY-MM-DD | phase | đã làm | còn dở | bước tiếp -->

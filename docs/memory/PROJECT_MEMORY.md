@@ -1,0 +1,102 @@
+# PROJECT MEMORY — Health Assistant (Telegram + openGym + Gemini + Garmin)
+
+> Bộ nhớ dài hạn của dự án. Agent PHẢI đọc file này đầu mỗi phiên và cập nhật mục
+> "Trạng thái hiện tại" + "Sự thật đã kiểm chứng" cuối mỗi phiên (xem rule 10-memory-protocol).
+> Viết ngắn, dạng gạch đầu dòng, chỉ ghi điều đã kiểm chứng. Điều chưa chắc ghi vào mục "Cần kiểm chứng".
+
+## 1. Sản phẩm
+
+- Trợ lý sức khỏe cá nhân qua **Telegram**, cho 1 người dùng (chủ dự án), mở rộng nhiều người sau.
+- Người dùng nhập: chỉ số cơ thể, mục tiêu, sở thích, lịch sinh hoạt/làm việc.
+- Dữ liệu tự động từ **Garmin Forerunner 165** (qua Garmin Connect).
+- Mỗi sáng trợ lý gửi **kế hoạch trong ngày + checklist** (bài chạy, bài sức mạnh, vận động, ngủ, nước...).
+- Ngoài thiết kế bài tập bằng **openGym**, trợ lý dùng **Gemini API** để trở thành trợ lý đa năng:
+  chat tự nhiên, đọc ảnh bữa ăn / ảnh màn hình Garmin, hiểu tin nhắn thoại, tổng kết tuần.
+- Ngôn ngữ giao tiếp với người dùng: **tiếng Việt**. Code, tên biến, commit: tiếng Anh.
+- Múi giờ người dùng: `Asia/Ho_Chi_Minh` (UTC+7).
+
+## 2. Kiến trúc (đã chốt, xem DECISIONS.md)
+
+```
+health-assistant/
+├── opengym/            # openGym upstream, KHÔNG sửa code (ADR-001)
+├── assistant/          # service Python mới (ADR-002)
+│   ├── app/
+│   │   ├── main.py            # entrypoint: build bot, scheduler
+│   │   ├── config.py          # pydantic-settings, đọc .env
+│   │   ├── bot/               # handlers Telegram, keyboards, onboarding
+│   │   ├── agent/             # Gemini client, system prompt, tool registry, validators
+│   │   ├── integrations/      # opengym_mcp.py, garmin.py, weather.py
+│   │   ├── planner/           # HÀM THUẦN: readiness, running, strength, schedule, checklist
+│   │   ├── storage/           # SQLite (aiosqlite), repositories, migrations
+│   │   └── jobs/              # morning brief, evening check-in, weekly review, garmin sync
+│   ├── tests/
+│   ├── pyproject.toml
+│   └── Dockerfile
+├── docker-compose.yml   # include opengym + service assistant
+├── .env                 # bí mật, KHÔNG commit
+├── .agent/              # rules, workflows, skills cho Antigravity
+└── docs/memory/         # file này, DECISIONS.md, PROGRESS.md
+```
+
+Luồng dữ liệu:
+- `assistant` → openGym MCP (`http://mcp:3100/mcp` trong mạng docker; `http://localhost:8080/mcp` từ host) với header `Authorization: Bearer ogt_...`.
+- `assistant` → Garmin Connect (thư viện `garminconnect`, token cache trong volume `/data/garmin_tokens`).
+- `assistant` → Gemini API (`google-genai`).
+- `assistant` ↔ Telegram (long polling).
+- State riêng của assistant: SQLite tại `/data/assistant.db`.
+
+## 3. Sự thật đã kiểm chứng về openGym (đọc từ mã nguồn v1.4.x)
+- Self-hosted, AGPL-3.0. 2 container `api` (node:http) + `web` (nginx), thêm `mcp` nếu `COMPOSE_PROFILES=mcp`.
+- Dữ liệu JSON trong `opengym/data/` (`db.json`, `state-<uid>.json`). Đừng đọc/ghi file này trực tiếp; đi qua MCP.
+- Thư viện 5.632 bài tập: `opengym/catalogue/exercises/<id>.json` với `id, name, bodyPart, equipment, target, secondaryMuscles, category, description, instructions`.
+- MCP HTTP: stateless Streamable HTTP, `POST /mcp` JSON-RPC, `GET /mcp/health`. Chỉ nhận token `ogt_` (scoped).
+- Tool MCP và quyền cần:
+  - Plans: See → `list_routines, get_routine, preview_session, get_week_plan, get_programme`
+  - Workouts: See → `list_workouts, get_workout, estimate_1rm, muscle_balance`
+  - Workouts hoặc Plans: See → `search_exercises, list_favourites`
+  - Body weight: See → `get_bodyweight`; Measurements: See → `get_measurements`
+  - Workouts: Change → `log_workout`; Plans: Change → `create_routine, update_routine, delete_routine, create_exercise`
+  - Body weight: Change → `log_bodyweight`
+- Quy tắc tool: đọc trước khi ghi; tìm id bằng `search_exercises`; hỏi `preview_session` trước khi nói con số mức tạ;
+  ghi thử bằng `dry_run` rồi mới lưu sau khi người dùng đồng ý; `update_routine` dùng `expected_revision`;
+  `delete_routine` cần `confirm: true` + `expected_revision`; trường lạ trả về trong `ignored_fields`.
+- `log_workout`: tối đa 20 buổi/giờ, gọi trùng chỉ ghi 1 lần, hỗ trợ cardio ("20 min treadmill...").
+- Giới hạn token: 120 đọc/phút, 60 ghi/giờ; tối đa 10 token/profile; hết hạn 7/30/90/365 ngày.
+- openGym có AI Coach riêng (hỗ trợ Gemini) nhưng chạy trong app openGym; dự án này KHÔNG dùng nó, mà dùng MCP.
+- **Media bài tập** (ảnh/GIF) có giấy phép riêng của Gym visual: KHÔNG gửi vào Gemini, KHÔNG gửi qua Telegram.
+- openGym không có đường đọc dữ liệu sức khỏe Garmin hằng ngày (Health API của Garmin chỉ cấp cho doanh nghiệp).
+
+## 4. Sự thật về Garmin Forerunner 165 (cần xác nhận trên thiết bị thật)
+
+- Có: sleep score, HRV status (cần đeo ngủ ~3 tuần để có baseline), Body Battery, stress, nhịp tim nghỉ,
+  bước chân, VO2 max, Morning Report, race predictor.
+- Cần kiểm chứng: Training Readiness / Training Status có trên FR165 không. Thiết kế mặc định: TỰ TÍNH readiness.
+
+## 5. Sự thật về Gemini API
+
+- SDK: `google-genai` (`from google import genai`). Khóa từ Google AI Studio, tính riêng với gói Google AI Pro.
+- Tên model đặt trong `.env`: `GEMINI_MODEL_FAST`, `GEMINI_MODEL_SMART`. Lấy danh sách thật bằng `client.models.list()`.
+- Dùng: function calling, structured output (response_schema), ảnh, audio (voice Telegram là ogg/opus),
+  Grounding with Google Search (gọi riêng, không trộn với function calling nếu model không hỗ trợ).
+## 6. Trạng thái hiện tại
+
+- Phase hiện tại: **0 — chưa bắt đầu** (xem PROGRESS.md)
+- Việc dở dang: (trống)
+- Vấn đề đang chặn: (trống)
+
+## 7. Cần kiểm chứng
+
+- [ ] Phương thức `garminconnect` hiện tại (tên hàm có thể đổi giữa các bản) — kiểm tra README của thư viện.
+- [ ] FR165 có Training Readiness không.
+- [ ] Tên model Gemini hiện hành và giới hạn free tier.
+- [ ] Schema tham số chính xác của từng tool openGym (lấy bằng `list_tools`, lưu `docs/opengym-tools.json`).
+
+## 8. Lệnh hay dùng
+
+```bash
+docker compose up -d --build            # chạy toàn bộ
+docker compose logs -f assistant        # xem log bot
+cd assistant && uv run pytest -q        # test
+cd assistant && uv run ruff check . && uv run mypy app
+```

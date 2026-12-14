@@ -1,0 +1,46 @@
+# DECISIONS — Nhật ký quyết định kiến trúc (ADR)
+
+> Mỗi quyết định: bối cảnh, quyết định, hệ quả. Không xóa ADR cũ; nếu đổi ý, thêm ADR mới "thay thế ADR-xxx".
+> Agent PHẢI kiểm tra file này trước khi đề xuất thay đổi kiến trúc.
+
+## ADR-001 — Không fork openGym, tích hợp qua MCP HTTP
+- Bối cảnh: openGym (AGPL) đã có container MCP với 19 tool và token `ogt_` có phạm vi.
+- Quyết định: chạy openGym nguyên bản trong `opengym/`, chỉ bật `COMPOSE_PROFILES=mcp`, `MCP=on`. Không sửa file nào trong `opengym/`.
+- Hệ quả: cập nhật upstream bằng `git pull`; không phát sinh nghĩa vụ công bố mã sửa đổi của openGym. Nếu cần tính năng openGym chưa có, ghi vào mục "Upstream wishlist" bên dưới, không tự vá.
+
+## ADR-002 — Service mới viết bằng Python 3.12
+- Bối cảnh: thư viện Garmin Connect tốt nhất (`garminconnect`) là Python; `google-genai`, `mcp`, `python-telegram-bot` đều có SDK Python async.
+- Quyết định: `assistant/` dùng Python 3.12, quản lý bằng `uv`, async toàn bộ.
+- Hệ quả: không chia sẻ code với frontend JS của openGym; dùng openGym qua MCP.
+
+## ADR-003 — Logic quyết định là hàm thuần có test; Gemini chỉ diễn giải và đề xuất trong rào chắn
+- Bối cảnh: openGym tách logic tập luyện thành hàm thuần có unit test và coi validator (không phải prompt) là ranh giới an toàn.
+- Quyết định: readiness, khối lượng chạy tuần, giới hạn tăng tải, xếp lịch, tạo checklist nằm trong `app/planner/` là hàm thuần + pytest. Gemini nhận kết quả đó làm ngữ cảnh, trả JSON theo schema; `app/agent/validators.py` kiểm tra; sai thì 1 vòng sửa, sai tiếp thì dùng kế hoạch mặc định của planner.
+- Hệ quả: kế hoạch luôn an toàn kể cả khi Gemini lỗi hoặc hết quota.
+
+## ADR-004 — Mọi ghi vào openGym cần người dùng xác nhận
+- Quyết định: tool ghi (`create_routine`, `update_routine`, `delete_routine`, `create_exercise`, `log_workout`, `log_bodyweight`) chạy `dry_run` trước (nếu tool hỗ trợ), hiển thị bản xem trước trên Telegram với nút "Lưu / Sửa / Bỏ". Chỉ gọi thật sau khi bấm "Lưu".
+- Ngoại lệ: không có.
+
+## ADR-005 — SQLite cho state của assistant; openGym là nguồn sự thật cho tập sức mạnh, Garmin cho chạy và sức khỏe
+- Quyết định: bảng `users, profiles, daily_metrics, daily_plans, checklist_items, meals, memories, pending_actions, llm_usage`. Mọi bảng có `user_id`.
+- Hệ quả: backup = `opengym/data/` + `assistant-data/`.
+## ADR-006 — Không đưa media bài tập openGym ra ngoài
+- Bối cảnh: ảnh/GIF bài tập thuộc giấy phép Gym visual, chỉ dùng trong openGym, cấm đưa vào công cụ AI.
+- Quyết định: chỉ gửi tên, mô tả, hướng dẫn dạng chữ. Muốn xem động tác: gửi link mở openGym web.
+
+## ADR-007 — Garmin qua `garminconnect` (không chính thức) + phương án dự phòng
+- Quyết định: đồng bộ 1 lần/ngày lúc 05:30 + khi người dùng gõ `/sync`; cache token; lưu JSON thô để debug.
+- Dự phòng khi thư viện hỏng: người dùng gửi ảnh chụp màn hình Garmin Connect → Gemini đọc ra schema `DailyMetrics` → người dùng xác nhận.
+
+## ADR-008 — Tên model Gemini và ngưỡng chi phí nằm trong cấu hình
+- Quyết định: `GEMINI_MODEL_FAST` cho chat, phân loại, đọc ảnh; `GEMINI_MODEL_SMART` cho kế hoạch tuần và tổng kết. `LLM_DAILY_REQUEST_CAP` chặn vòng lặp tốn tiền.
+
+## ADR-009 — Telegram long polling, chạy bằng docker compose
+- Quyết định: không cần domain hay webhook. Chạy trên máy nhà hoặc VPS nhỏ.
+
+## ADR-010 — Một người dùng trước, sẵn sàng nhiều người
+- Quyết định: whitelist `TELEGRAM_ALLOWED_USER_IDS`; mọi truy vấn lọc theo `user_id`; mỗi người cần token openGym riêng.
+
+## Upstream wishlist (tính năng mong openGym có)
+- (trống)

@@ -1,0 +1,17 @@
+.env
+*.env.local
+assistant-data/
+docs/memory/USER_PROFILE.local.md
+
+# openGym: mã nguồn để agent đọc được (nên thêm dưới dạng git submodule), nhưng không commit dữ liệu/bí mật của nó
+opengym/.env
+opengym/data/
+opengym/coach-auth/
+
+__pycache__/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
